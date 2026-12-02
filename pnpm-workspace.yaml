@@ -1,0 +1,7 @@
+packages:
+  - "extensions/*"
+  - "packages/*"
+
+allowBuilds:
+  "@vscode/vsce-sign": false
+  keytar: false

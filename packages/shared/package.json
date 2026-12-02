@@ -1,0 +1,17 @@
+{
+  "name": "@code-vscode/shared",
+  "version": "0.0.1",
+  "private": true,
+  "description": "多个 VS Code 插件可复用的共享工具库。",
+  "main": "./out/index.js",
+  "types": "./out/index.d.ts",
+  "scripts": {
+    "build": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "clean": "node -e \"require('fs').rmSync('out',{recursive:true,force:true})\""
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.0",
+    "typescript": "^5.9.3"
+  }
+}

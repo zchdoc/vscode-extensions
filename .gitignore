@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+out/
+dist/
+*.vsix
+*.tsbuildinfo
+
+# Test / coverage
+.vscode-test/
+coverage/
+
+# Logs & env
+*.log
+.pnpm-debug.log*
+.env
+.env.*
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.idea/
+
+# Keep shared workspace settings, ignore personal local files
+.vscode/*.log

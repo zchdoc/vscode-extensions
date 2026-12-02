@@ -1,0 +1,17 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Run spring-endpoint-finder",
+      "type": "extensionHost",
+      "request": "launch",
+      "args": [
+        "--extensionDevelopmentPath=${workspaceFolder}/extensions/spring-endpoint-finder"
+      ],
+      "outFiles": [
+        "${workspaceFolder}/extensions/spring-endpoint-finder/out/**/*.js"
+      ],
+      "preLaunchTask": "build-extensions"
+    }
+  ]
+}
