@@ -73,7 +73,8 @@
       "springEndpointFinder": [
         {
           "id": "springEndpointFinder.endpoints",
-          "name": "Endpoints"
+          "name": "Endpoints",
+          "icon": "resources/activitybar.svg"
         }
       ]
     },

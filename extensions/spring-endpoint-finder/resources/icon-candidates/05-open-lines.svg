@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <!-- Right-opening port with three endpoint lines emerging from the mouth -->
+  <path fill="none" stroke="currentColor" stroke-width="2.85" stroke-linecap="round" d="M14.35 4.7a8.3 8.3 0 1 0 0 14.6"/>
+  <rect fill="currentColor" x="14.9" y="4.35" width="7.4" height="2.6" rx="1.3"/>
+  <rect fill="currentColor" x="14.9" y="10.7" width="7.4" height="2.6" rx="1.3"/>
+  <rect fill="currentColor" x="14.9" y="17.05" width="5.5" height="2.6" rx="1.3"/>
+</svg>
