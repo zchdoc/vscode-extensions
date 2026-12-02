@@ -1,79 +1,32 @@
 # Spring Endpoint Finder 需求文档
 
-> 状态：草稿，待补充。请直接在对应小节填写，确认后再开始实现。
+> 状态：第一版范围已确认，按此实现。
 
-## 1. 背景与问题
+## 背景
 
-（例如：当前市面上查找 Spring endpoint 的插件不好用的具体点：扫描不准、不支持某类注解、结果无法跳转、性能差等。）
+现有插件（如 vscode-spring-endpoints）常见问题：扫描不准、缺少部分注解、结果多为弹窗且无法筛选，以及最关键的一点——点击后无法可靠跳转到对应 Java 方法。一个工程里经常有成百上千个 endpoint，没有筛选几乎不可用。目标是做出接近 IntelliJ IDEA Endpoints 工具窗口的体验（参考 `docs/spring-endpoint-finder/tmp/jetbrains-endpoints-screenshot.png`）。
 
-## 2. 目标
+## 第一版（P0）
 
-- 
+- 入口：活动栏面板为主，同时支持命令面板
+- 展示：侧边面板列表，按模块（多模块时）和 Controller 分组；每行显示 HTTP 方法与路径
+- 搜索与筛选：路径、HTTP 方法、Controller、方法名；支持按 HTTP 方法过滤
+- 点击结果跳转到 Java handler 方法定义
+- 扫描：`@RestController`、`@Controller`、`@RequestMapping`、`@GetMapping`、`@PostMapping`、`@PutMapping`、`@PatchMapping`、`@DeleteMapping`
+- 拼接类级别与方法级别路径；支持 `value` / `path` 以及数组写法；支持 `@RequestMapping(method = …)`
+- 同时适用于 Spring Boot 2 与 3（`org.springframework.web.bind.annotation`）
+- 仅扫描当前工作区，包含 Maven / Gradle 多模块；不扫描依赖源码；不访问网络
+- 默认增量扫描，相关 Java 文件变更后自动刷新；提供手动全量扫描命令
+- 不强制依赖 Java 语言服务，基于工作区源码解析
 
-## 3. 非目标
+## 稍后（P1 / P2）
 
-- 
+- CodeLens：方法正上方的可点击小字（例如 `GET /api/users`）
+- WebFlux `RouterFunction`、Kotlin、父类/接口继承映射
+- 扫描依赖源码
+- IDEA 底部 HTTP Client / OpenAPI / Documentation / Examples 页签
+- 从 `application.yml` 读取端口并显示完整 URL（非必须）
 
-## 4. 目标用户与使用场景
+## 参考
 
-| 场景 | 角色 | 期望结果 |
-| --- | --- | --- |
-|  |  |  |
-
-## 5. 功能需求
-
-按优先级列出。尚未确定的项可先写在「开放问题」中。
-
-### 5.1 必须有（P0）
-
-- [ ] 
-
-### 5.2 希望有（P1）
-
-- [ ] 
-
-### 5.3 以后再说（P2）
-
-- [ ] 
-
-## 6. 扫描与识别范围
-
-请标明需要支持或不支持的写法：
-
-- Spring MVC 注解（`@RestController` / `@Controller`、`@RequestMapping`、`@GetMapping` 等）
-- 类级别与方法级别路径拼接
-- `@RequestMapping` 的 `method` / `path` / `value` / `params` / `consumes` / `produces`
-- WebFlux / RouterFunction
-- Spring Boot 3 / Jakarta 包名
-- Kotlin、接口默认方法、父类继承
-- 多模块 Maven / Gradle 项目
-- 仅当前工作区，或也包括依赖源码
-
-## 7. 交互与界面
-
-- 入口：命令面板、活动栏视图、快捷键，或其他？
-- 结果如何展示：树、列表、面板？
-- 是否支持搜索、按 HTTP method / path / Controller 过滤？
-- 点击结果是否跳转到定义？
-- 是否在编辑器里做 CodeLens / 行内提示？
-
-## 8. 性能与正确性
-
-- 可接受的扫描耗时、增量更新还是全量扫描
-- 文件变更后如何刷新
-- 对超大仓库的预期
-
-## 9. 约束
-
-- VS Code 最低版本
-- 是否依赖 Java 语言服务 / 特定扩展
-- 是否只在本地工作区工作，不访问网络
-
-## 10. 开放问题
-
-- 
-
-## 11. 参考
-
-- 用过但不满意的现有插件 / 工具：
-- 相关仓库或示例项目：
+- https://github.com/lijunjie1991/vscode-spring-endpoints

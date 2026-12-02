@@ -35,12 +35,13 @@ vscode-extensions/
 ```bash
 pnpm install
 pnpm build
+pnpm test
 pnpm watch
 pnpm --filter spring-endpoint-finder run build
 pnpm --filter spring-endpoint-finder run package
 ```
 
-用 VS Code / Cursor 打开本仓库根目录后，按 F5 可调试 `spring-endpoint-finder`。
+用 VS Code / Cursor 打开本仓库根目录后，按 F5 可调试 `spring-endpoint-finder`。调试时建议在 Extension Host 中再打开一个 Spring 项目，以便查看扫描结果并验证跳转。
 
 ## 如何新增一个插件
 
@@ -56,4 +57,4 @@ pnpm --filter spring-endpoint-finder run package
 
 | 插件 | 状态 | 说明 |
 | --- | --- | --- |
-| [spring-endpoint-finder](./extensions/spring-endpoint-finder) | 脚手架 | 查找 Java Spring 项目中的 HTTP endpoint，需求见 [docs](./docs/spring-endpoint-finder/requirements.md) |
+| [spring-endpoint-finder](./extensions/spring-endpoint-finder) | 第一版可用 | 查找、筛选 Java Spring 项目中的 HTTP endpoint，并跳转到处理方法。需求见 [docs](./docs/spring-endpoint-finder/requirements.md) |

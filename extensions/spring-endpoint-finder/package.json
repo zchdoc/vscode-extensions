@@ -1,22 +1,219 @@
 {
   "name": "spring-endpoint-finder",
   "displayName": "Spring Endpoint Finder",
-  "description": "在 Java Spring 项目中查找并浏览 HTTP endpoint。功能待需求确认后实现。",
-  "version": "0.0.1",
+  "description": "在 Java Spring 项目中查找、筛选 HTTP endpoint，并跳转到对应的处理方法。",
+  "version": "0.1.0",
+  "publisher": "zch",
   "private": true,
   "engines": {
     "vscode": "^1.90.0"
   },
-  "categories": ["Other"],
-  "activationEvents": [],
+  "categories": ["Programming Languages", "Other"],
+  "keywords": ["spring", "spring boot", "java", "endpoint", "request mapping"],
+  "activationEvents": [
+    "workspaceContains:**/*.java",
+    "workspaceContains:**/pom.xml",
+    "workspaceContains:**/build.gradle",
+    "workspaceContains:**/build.gradle.kts"
+  ],
   "main": "./out/extension.js",
   "contributes": {
-    "commands": []
+    "commands": [
+      {
+        "command": "springEndpointFinder.show",
+        "title": "Spring Endpoints: 显示面板"
+      },
+      {
+        "command": "springEndpointFinder.refresh",
+        "title": "Spring Endpoints: 重新扫描",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "springEndpointFinder.search",
+        "title": "Spring Endpoints: 搜索",
+        "icon": "$(search)"
+      },
+      {
+        "command": "springEndpointFinder.filter",
+        "title": "Spring Endpoints: 筛选",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "springEndpointFinder.filterMethod",
+        "title": "Spring Endpoints: 按 HTTP 方法筛选"
+      },
+      {
+        "command": "springEndpointFinder.filterModule",
+        "title": "Spring Endpoints: 按模块筛选"
+      },
+      {
+        "command": "springEndpointFinder.filterController",
+        "title": "Spring Endpoints: 按 Controller 筛选"
+      },
+      {
+        "command": "springEndpointFinder.clearFilters",
+        "title": "Spring Endpoints: 清除筛选",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "springEndpointFinder.copyPath",
+        "title": "Spring Endpoints: 复制路径"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "springEndpointFinder",
+          "title": "Spring Endpoints",
+          "icon": "resources/activitybar.svg"
+        }
+      ]
+    },
+    "views": {
+      "springEndpointFinder": [
+        {
+          "id": "springEndpointFinder.endpoints",
+          "name": "Endpoints"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "springEndpointFinder.endpoints",
+        "contents": "未打开工作区。\n[打开文件夹](command:vscode.openFolder)",
+        "when": "workbenchState == empty"
+      },
+      {
+        "view": "springEndpointFinder.endpoints",
+        "contents": "正在扫描当前工作区的 Spring endpoint…",
+        "when": "workbenchState != empty && !springEndpointFinder.scanComplete"
+      },
+      {
+        "view": "springEndpointFinder.endpoints",
+        "contents": "未在当前工作区找到 Spring MVC endpoint。\n打开一个包含 `@RestController` 或 `@Controller` 的 Java 项目后再试。\n[重新扫描](command:springEndpointFinder.refresh)",
+        "when": "workbenchState != empty && springEndpointFinder.scanComplete && !springEndpointFinder.hasEndpoints"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "springEndpointFinder.copyPath",
+          "when": "false"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "springEndpointFinder.search",
+          "when": "view == springEndpointFinder.endpoints",
+          "group": "navigation@1"
+        },
+        {
+          "command": "springEndpointFinder.filter",
+          "when": "view == springEndpointFinder.endpoints",
+          "group": "navigation@2"
+        },
+        {
+          "command": "springEndpointFinder.clearFilters",
+          "when": "view == springEndpointFinder.endpoints && springEndpointFinder.hasFilters",
+          "group": "navigation@3"
+        },
+        {
+          "command": "springEndpointFinder.refresh",
+          "when": "view == springEndpointFinder.endpoints",
+          "group": "navigation@4"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "springEndpointFinder.copyPath",
+          "when": "view == springEndpointFinder.endpoints && viewItem == endpoint",
+          "group": "inline"
+        },
+        {
+          "command": "springEndpointFinder.copyPath",
+          "when": "view == springEndpointFinder.endpoints && viewItem == endpoint",
+          "group": "0_actions"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Spring Endpoint Finder",
+      "properties": {
+        "springEndpointFinder.autoRefresh": {
+          "type": "boolean",
+          "default": true,
+          "description": "Java 或构建文件变更后自动增量刷新 endpoint 列表。"
+        }
+      }
+    },
+    "colors": [
+      {
+        "id": "springEndpointFinder.httpGet",
+        "description": "GET endpoint 颜色",
+        "defaults": {
+          "dark": "#3fb950",
+          "light": "#1a7f37",
+          "highContrast": "#3fb950",
+          "highContrastLight": "#1a7f37"
+        }
+      },
+      {
+        "id": "springEndpointFinder.httpPost",
+        "description": "POST endpoint 颜色",
+        "defaults": {
+          "dark": "#58a6ff",
+          "light": "#0969da",
+          "highContrast": "#58a6ff",
+          "highContrastLight": "#0969da"
+        }
+      },
+      {
+        "id": "springEndpointFinder.httpPut",
+        "description": "PUT endpoint 颜色",
+        "defaults": {
+          "dark": "#d29922",
+          "light": "#9a6700",
+          "highContrast": "#d29922",
+          "highContrastLight": "#9a6700"
+        }
+      },
+      {
+        "id": "springEndpointFinder.httpPatch",
+        "description": "PATCH endpoint 颜色",
+        "defaults": {
+          "dark": "#bc8cff",
+          "light": "#8250df",
+          "highContrast": "#bc8cff",
+          "highContrastLight": "#8250df"
+        }
+      },
+      {
+        "id": "springEndpointFinder.httpDelete",
+        "description": "DELETE endpoint 颜色",
+        "defaults": {
+          "dark": "#f85149",
+          "light": "#cf222e",
+          "highContrast": "#f85149",
+          "highContrastLight": "#cf222e"
+        }
+      },
+      {
+        "id": "springEndpointFinder.httpOther",
+        "description": "其他 HTTP 方法颜色",
+        "defaults": {
+          "dark": "#8b949e",
+          "light": "#6e7781",
+          "highContrast": "#8b949e",
+          "highContrastLight": "#6e7781"
+        }
+      }
+    ]
   },
   "scripts": {
     "build": "tsc -p ./",
     "watch": "tsc -watch -p ./",
-    "clean": "node -e \"require('fs').rmSync('out',{recursive:true,force:true})\"",
+    "clean": "node -e \"require('fs').rmSync('out',{recursive:true,force:true}); require('fs').rmSync('out-test',{recursive:true,force:true})\"",
+    "test": "tsc -p tsconfig.test.json && node --test ./out-test/tests/*.test.js",
     "package": "pnpm run build && vsce package --no-dependencies"
   },
   "devDependencies": {
@@ -26,3 +223,4 @@
     "typescript": "^5.9.3"
   }
 }
+

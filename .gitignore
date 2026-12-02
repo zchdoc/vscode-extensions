@@ -24,3 +24,5 @@ Thumbs.db
 
 # Keep shared workspace settings, ignore personal local files
 .vscode/*.log
+
+out-test/
