@@ -1,27 +1,14 @@
 import { EventEmitter, type Event } from "vscode";
 import { pickModuleForFile } from "./moduleUtils";
-import {
-  emptyFilters,
-  endpointMatchesFilter,
-  hasActiveFilters,
-  type Endpoint,
-  type FilterState,
-  type HttpMethod,
-  type ModuleInfo,
-} from "./types";
+import type { Endpoint, ModuleInfo } from "./types";
 
 export class EndpointStore {
   private readonly endpointsByFile = new Map<string, Endpoint[]>();
   private readonly emitter = new EventEmitter<void>();
-  private filtersState: FilterState = emptyFilters();
   private batchDepth = 0;
   private batchDirty = false;
 
   readonly onDidChange: Event<void> = this.emitter.event;
-
-  get filters(): FilterState {
-    return this.filtersState;
-  }
 
   beginBatch(): void {
     this.batchDepth += 1;
@@ -60,49 +47,12 @@ export class EndpointStore {
     this.emit();
   }
 
-  setQuery(query: string): void {
-    this.filtersState = { ...this.filtersState, query };
-    this.emit();
-  }
-
-  setMethodFilter(methods: HttpMethod[]): void {
-    this.filtersState = { ...this.filtersState, methods };
-    this.emit();
-  }
-
-  setModuleFilter(modules: string[]): void {
-    this.filtersState = { ...this.filtersState, modules };
-    this.emit();
-  }
-
-  setControllerFilter(controllers: string[]): void {
-    this.filtersState = { ...this.filtersState, controllers };
-    this.emit();
-  }
-
-  clearFilters(): void {
-    this.filtersState = emptyFilters();
-    this.emit();
-  }
-
-  hasActiveFilters(): boolean {
-    return hasActiveFilters(this.filtersState);
-  }
-
   all(): Endpoint[] {
     const result: Endpoint[] = [];
     for (const list of this.endpointsByFile.values()) {
       result.push(...list);
     }
     return result;
-  }
-
-  filtered(): Endpoint[] {
-    const filters = this.filtersState;
-    if (!hasActiveFilters(filters)) {
-      return this.all();
-    }
-    return this.all().filter((endpoint) => endpointMatchesFilter(endpoint, filters));
   }
 
   reassignModules(modules: ModuleInfo[], fallbackName: (fileFsPath: string) => string): void {

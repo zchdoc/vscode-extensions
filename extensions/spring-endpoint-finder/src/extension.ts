@@ -1,29 +1,15 @@
 import * as vscode from "vscode";
+import { EndpointPanel, VIEW_ID } from "./endpointPanel";
 import { EndpointStore } from "./endpointStore";
-import { EndpointTreeProvider } from "./endpointTreeProvider";
 import { WorkspaceScanner } from "./scanner";
-import { HTTP_METHODS, displayMethod, type Endpoint, type HttpMethod } from "./types";
-
-const VIEW_ID = "springEndpointFinder.endpoints";
+import type { Endpoint } from "./types";
 
 export function activate(context: vscode.ExtensionContext): void {
   const output = vscode.window.createOutputChannel("Spring Endpoints");
   const store = new EndpointStore();
   const scanner = new WorkspaceScanner(store, output);
-  const provider = new EndpointTreeProvider(store);
-  const treeView = vscode.window.createTreeView(VIEW_ID, {
-    treeDataProvider: provider,
-    showCollapseAll: true,
-  });
-
-  const updateContexts = (): void => {
-    const all = store.all();
-    const filtered = store.filtered();
-    void vscode.commands.executeCommand("setContext", "springEndpointFinder.hasEndpoints", all.length > 0);
-    void vscode.commands.executeCommand("setContext", "springEndpointFinder.hasFilters", store.hasActiveFilters());
-    treeView.description = describeView(store, filtered.length, all.length);
-  };
-  updateContexts();
+  const panel = new EndpointPanel(context.extensionUri, store);
+  const scan = (title: string): Promise<void> => panel.trackScan(() => fullScan(scanner, store, title));
 
   const javaWatcher = vscode.workspace.createFileSystemWatcher("**/*.java");
   const buildWatcher = vscode.workspace.createFileSystemWatcher("**/{pom.xml,build.gradle,build.gradle.kts}");
@@ -79,8 +65,8 @@ export function activate(context: vscode.ExtensionContext): void {
 
   context.subscriptions.push(
     output,
-    treeView,
-    store.onDidChange(updateContexts),
+    vscode.window.registerWebviewViewProvider(VIEW_ID, panel),
+    store.onDidChange(() => panel.updateEndpoints()),
     javaWatcher,
     javaWatcher.onDidCreate((uri) => scheduleJava(uri)),
     javaWatcher.onDidChange((uri) => scheduleJava(uri)),
@@ -90,48 +76,23 @@ export function activate(context: vscode.ExtensionContext): void {
     buildWatcher.onDidChange(() => scheduleModules()),
     buildWatcher.onDidDelete(() => scheduleModules()),
     vscode.workspace.onDidChangeWorkspaceFolders(() => {
-      void fullScan(scanner, store, "正在扫描 Spring endpoints…");
+      void scan("正在扫描 Spring endpoints…");
     }),
     vscode.workspace.onDidChangeConfiguration((event) => {
       if (event.affectsConfiguration("springEndpointFinder.autoRefresh") && autoRefreshEnabled()) {
-        void fullScan(scanner, store, "正在扫描 Spring endpoints…");
+        void scan("正在扫描 Spring endpoints…");
       }
     }),
-    vscode.commands.registerCommand("springEndpointFinder.show", async () => {
-      await vscode.commands.executeCommand(`${VIEW_ID}.focus`);
-    }),
+    vscode.commands.registerCommand("springEndpointFinder.show", () => panel.focus()),
     vscode.commands.registerCommand("springEndpointFinder.refresh", () =>
-      fullScan(scanner, store, "正在全量扫描 Spring endpoints…"),
+      scan("正在全量扫描 Spring endpoints…"),
     ),
-    vscode.commands.registerCommand("springEndpointFinder.search", async () => {
-      const value = await vscode.window.showInputBox({
-        title: "搜索 Endpoints",
-        prompt: "按路径、HTTP 方法、Controller、方法名或模块过滤",
-        value: store.filters.query,
-        placeHolder: "/api/users 或 GET 或 UserController",
-      });
-      if (value === undefined) {
-        return;
-      }
-      store.setQuery(value);
-    }),
-    vscode.commands.registerCommand("springEndpointFinder.filter", async () => {
-      const choice = await vscode.window.showQuickPick(
-        [
-          { label: "按 HTTP 方法", command: "springEndpointFinder.filterMethod" },
-          { label: "按模块", command: "springEndpointFinder.filterModule" },
-          { label: "按 Controller", command: "springEndpointFinder.filterController" },
-        ],
-        { title: "筛选 Endpoints" },
-      );
-      if (choice) {
-        await vscode.commands.executeCommand(choice.command);
-      }
-    }),
-    vscode.commands.registerCommand("springEndpointFinder.filterMethod", () => pickMethods(store)),
-    vscode.commands.registerCommand("springEndpointFinder.filterModule", () => pickModules(store)),
-    vscode.commands.registerCommand("springEndpointFinder.filterController", () => pickControllers(store)),
-    vscode.commands.registerCommand("springEndpointFinder.clearFilters", () => store.clearFilters()),
+    vscode.commands.registerCommand("springEndpointFinder.search", () => panel.focus("search")),
+    vscode.commands.registerCommand("springEndpointFinder.filter", () => panel.focus("filters")),
+    vscode.commands.registerCommand("springEndpointFinder.filterMethod", () => panel.focus("methods")),
+    vscode.commands.registerCommand("springEndpointFinder.filterModule", () => panel.focus("modules")),
+    vscode.commands.registerCommand("springEndpointFinder.filterController", () => panel.focus("controllers")),
+    vscode.commands.registerCommand("springEndpointFinder.clearFilters", () => panel.focus("clear")),
     vscode.commands.registerCommand("springEndpointFinder.copyPath", async (item?: unknown) => {
       const endpoint = extractEndpoint(item);
       if (!endpoint) {
@@ -141,82 +102,24 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
   );
 
-  void fullScan(scanner, store, "正在扫描 Spring endpoints…");
+  void scan("正在扫描 Spring endpoints…");
 }
 
 export function deactivate(): void {}
 
 async function fullScan(scanner: WorkspaceScanner, store: EndpointStore, title: string): Promise<void> {
-  void vscode.commands.executeCommand("setContext", "springEndpointFinder.scanComplete", false);
   await vscode.window.withProgress(
     { location: vscode.ProgressLocation.Window, title, cancellable: false },
     async (progress) => {
       let last = 0;
-      try {
-        await scanner.fullScan((done, total) => {
-          const pct = total === 0 ? 100 : Math.floor((Math.min(done, total) / total) * 100);
-          progress.report({ increment: Math.max(0, pct - last), message: `${Math.min(done, total)}/${total}` });
-          last = pct;
-        });
-      } finally {
-        void vscode.commands.executeCommand("setContext", "springEndpointFinder.scanComplete", true);
-      }
+      await scanner.fullScan((done, total) => {
+        const pct = total === 0 ? 100 : Math.floor((Math.min(done, total) / total) * 100);
+        progress.report({ increment: Math.max(0, pct - last), message: `${Math.min(done, total)}/${total}` });
+        last = pct;
+      });
       vscode.window.setStatusBarMessage(`Spring Endpoints: 已扫描到 ${store.all().length} 个`, 4000);
     },
   );
-}
-
-async function pickMethods(store: EndpointStore): Promise<void> {
-  const picked = await vscode.window.showQuickPick(
-    HTTP_METHODS.map((method) => ({
-      label: method,
-      method,
-      picked: store.filters.methods.includes(method),
-    })),
-    { title: "按 HTTP 方法筛选", canPickMany: true },
-  );
-  if (!picked) {
-    return;
-  }
-  store.setMethodFilter(picked.map((item) => item.method as HttpMethod));
-}
-
-async function pickModules(store: EndpointStore): Promise<void> {
-  const names = uniqueSorted(store.all().map((endpoint) => endpoint.moduleName));
-  if (names.length === 0) {
-    void vscode.window.showInformationMessage("当前还没有可筛选的模块。");
-    return;
-  }
-  const picked = await vscode.window.showQuickPick(
-    names.map((name) => ({
-      label: name,
-      picked: store.filters.modules.includes(name),
-    })),
-    { title: "按模块筛选", canPickMany: true },
-  );
-  if (!picked) {
-    return;
-  }
-  store.setModuleFilter(picked.map((item) => item.label));
-}
-
-async function pickControllers(store: EndpointStore): Promise<void> {
-  const names = uniqueSorted(store.all().map((endpoint) => endpoint.className));
-  if (names.length === 0) {
-    void vscode.window.showInformationMessage("当前还没有可筛选的 Controller。");
-    return;
-  }
-  const picked = await vscode.window.showQuickPick(
-    names.map((name) => ({
-      label: name,
-      picked: store.filters.controllers.includes(name),
-    })),
-    { title: "按 Controller 筛选", canPickMany: true },
-  );
-  if (!picked) {
-    return;
-  }
-  store.setControllerFilter(picked.map((item) => item.label));
 }
 
 function extractEndpoint(item: unknown): Endpoint | undefined {
@@ -230,31 +133,4 @@ function extractEndpoint(item: unknown): Endpoint | undefined {
     return item as Endpoint;
   }
   return undefined;
-}
-
-function describeView(store: EndpointStore, filteredCount: number, totalCount: number): string {
-  const parts: string[] = [];
-  if (store.hasActiveFilters()) {
-    parts.push(`${filteredCount}/${totalCount}`);
-    const { query, methods, modules, controllers } = store.filters;
-    if (query.trim()) {
-      parts.push(`“${query.trim()}”`);
-    }
-    if (methods.length > 0) {
-      parts.push(displayMethod(methods));
-    }
-    if (modules.length > 0) {
-      parts.push(modules.join(","));
-    }
-    if (controllers.length > 0) {
-      parts.push(controllers.join(","));
-    }
-  } else if (totalCount > 0) {
-    parts.push(String(totalCount));
-  }
-  return parts.join(" · ");
-}
-
-function uniqueSorted(values: string[]): string[] {
-  return [...new Set(values)].sort((left, right) => left.localeCompare(right, undefined, { sensitivity: "base" }));
 }

@@ -1,0 +1,406 @@
+:root {
+  color-scheme: light dark;
+  --panel-bg: var(--vscode-sideBar-background, var(--vscode-editor-background, #181818));
+  --panel-line: var(--vscode-sideBarSectionHeader-border, var(--vscode-widget-border, #5555));
+  --panel-muted: var(--vscode-descriptionForeground, #a4a4a4);
+  --panel-hover: var(--vscode-list-hoverBackground, #8882);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--panel-bg);
+  color: var(--vscode-sideBar-foreground, var(--vscode-foreground, #ddd));
+  font: var(--vscode-font-size, 13px) / 1.4 var(--vscode-font-family, sans-serif);
+}
+
+.vscode-light, .vscode-high-contrast-light {
+  color-scheme: light;
+}
+
+.vscode-dark, .vscode-high-contrast {
+  color-scheme: dark;
+}
+
+button, input {
+  color: inherit;
+  font: inherit;
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+button:focus-visible, summary:focus-visible, input[type="checkbox"]:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder, #007fd4);
+  outline-offset: -1px;
+}
+
+.controls {
+  display: grid;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--panel-line);
+}
+
+.search-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 6px 0 8px;
+  border: 1px solid var(--vscode-input-border, var(--panel-line));
+  border-radius: 3px;
+  background: var(--vscode-input-background, #262626);
+  color: var(--vscode-input-foreground, inherit);
+}
+
+.search-field:focus-within {
+  border-color: var(--vscode-focusBorder, #007fd4);
+}
+
+.search-field > .icon {
+  color: var(--panel-muted);
+}
+
+#search {
+  width: 100%;
+  min-width: 0;
+  padding: 4px 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+}
+
+#search::placeholder {
+  color: var(--vscode-input-placeholderForeground, var(--panel-muted));
+}
+
+#search::-webkit-search-cancel-button {
+  display: none;
+}
+
+.icon {
+  display: block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.25;
+}
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 3px;
+  color: var(--panel-muted);
+}
+
+.icon-button:hover, .filter-button:hover, .view-modes button:hover {
+  background: var(--vscode-toolbar-hoverBackground, var(--panel-hover));
+  color: var(--vscode-foreground, inherit);
+}
+
+.filters, .result-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.filter-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 2px 6px;
+  border: 1px solid var(--panel-line);
+  border-radius: 3px;
+  font-size: 12px;
+}
+
+.filter-button::after, .endpoint-group > summary::before {
+  content: "";
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: rotate(45deg);
+}
+
+.filter-button[aria-expanded="true"], .filter-button.is-filtered, .view-modes button[aria-pressed="true"] {
+  background: var(--vscode-list-inactiveSelectionBackground, var(--panel-hover));
+  color: var(--vscode-list-inactiveSelectionForeground, var(--vscode-foreground, inherit));
+}
+
+.filter-button.is-filtered {
+  border-color: var(--vscode-focusBorder, #007fd4);
+}
+
+.filter-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-button {
+  padding: 2px 4px;
+  color: var(--vscode-textLink-foreground, #58a6ff);
+  font-size: 12px;
+}
+
+.text-button:enabled:hover {
+  text-decoration: underline;
+}
+
+.text-button:disabled {
+  color: var(--vscode-disabledForeground, var(--panel-muted));
+  cursor: default;
+}
+
+#clear-filters {
+  margin-inline-start: auto;
+}
+
+.filter-options {
+  padding: 4px 8px;
+  border: 1px solid var(--panel-line);
+  border-radius: 3px;
+  background: var(--vscode-editorWidget-background, var(--panel-bg));
+}
+
+.filter-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 24px;
+  color: var(--panel-muted);
+  font-size: 12px;
+}
+
+.filter-values {
+  max-height: min(128px, 26vh);
+  overflow: auto;
+}
+
+.filter-values.methods {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(82px, 100%), 1fr));
+}
+
+.filter-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 2px 4px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.filter-option:hover {
+  background: var(--panel-hover);
+}
+
+.filter-option input {
+  margin: 0;
+  accent-color: var(--vscode-button-background, #007fd4);
+}
+
+.filter-empty {
+  margin: 4px 0;
+  color: var(--panel-muted);
+}
+
+.result-bar {
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+
+#result-count {
+  color: var(--panel-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.view-modes {
+  display: inline-flex;
+  padding: 1px;
+  border: 1px solid var(--panel-line);
+  border-radius: 3px;
+}
+
+.view-modes button {
+  padding: 2px 7px;
+  border-radius: 2px;
+  font-size: 12px;
+}
+
+.results {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-block: 4px;
+}
+
+.endpoint-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding-inline-end: 8px;
+}
+
+.endpoint-row:hover, .endpoint-group > summary:hover {
+  background: var(--panel-hover);
+}
+
+.endpoint-open {
+  display: grid;
+  grid-template-columns: 49px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  padding: 4px 4px 4px 12px;
+}
+
+.endpoint-open:focus-visible, .endpoint-group > summary:focus-visible {
+  background: var(--vscode-list-focusBackground, var(--panel-hover));
+}
+
+.method {
+  align-self: start;
+  margin-top: 1px;
+  color: var(--vscode-springEndpointFinder-httpOther, var(--panel-muted));
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.method[data-method="GET"] { color: var(--vscode-springEndpointFinder-httpGet, var(--panel-muted)); }
+.method[data-method="POST"] { color: var(--vscode-springEndpointFinder-httpPost, var(--panel-muted)); }
+.method[data-method="PUT"] { color: var(--vscode-springEndpointFinder-httpPut, var(--panel-muted)); }
+.method[data-method="PATCH"] { color: var(--vscode-springEndpointFinder-httpPatch, var(--panel-muted)); }
+.method[data-method="DELETE"] { color: var(--vscode-springEndpointFinder-httpDelete, var(--panel-muted)); }
+
+.endpoint-text, .endpoint-path, .endpoint-meta {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.endpoint-path {
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 12px;
+}
+
+.endpoint-meta {
+  color: var(--panel-muted);
+  font-size: 11px;
+}
+
+.copy-path {
+  opacity: 0;
+}
+
+.endpoint-row:hover .copy-path, .endpoint-row:focus-within .copy-path, .copy-path.copied {
+  opacity: 1;
+}
+
+.copy-path.copied {
+  color: var(--vscode-springEndpointFinder-httpGet, var(--vscode-textLink-foreground, inherit));
+}
+
+.endpoint-group > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+  padding: 3px 12px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.endpoint-group > summary::-webkit-details-marker {
+  display: none;
+}
+
+.endpoint-group > summary::before {
+  transform: rotate(-45deg);
+}
+
+.endpoint-group[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.endpoint-group > summary .group-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.group-count {
+  color: var(--panel-muted);
+  font-size: 11px;
+}
+
+.module-group > summary {
+  font-weight: 600;
+}
+
+.module-group .controller-group > summary {
+  padding-inline-start: 24px;
+}
+
+.controller-group > .endpoint-row {
+  padding-inline-start: 12px;
+}
+
+.module-group .controller-group > .endpoint-row {
+  padding-inline-start: 24px;
+}
+
+.empty {
+  padding: 8px 12px;
+  color: var(--panel-muted);
+}
+
+.empty p {
+  margin: 4px 0;
+}
+
+.empty .text-button {
+  padding-inline: 0;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

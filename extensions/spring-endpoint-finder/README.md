@@ -4,10 +4,11 @@
 
 ## 功能（第一版）
 
-- 活动栏「Spring Endpoints」面板，按模块 / Controller 分组展示
-- 命令面板同样可以打开面板、搜索和全量扫描
-- 按路径、HTTP 方法、Controller、方法名搜索；可按 HTTP 方法筛选
-- 点击结果跳转到 handler 方法
+- 活动栏「Spring Endpoints」面板默认按完整路径的 ASCII 顺序平铺，可切换为模块 / Controller 分组
+- 在面板内输入即可实时搜索路径、HTTP 方法、模块、Controller、方法名和 Java 包名
+- 模块、HTTP 方法和 Controller 筛选支持多选组合，可一键清除
+- 点击结果跳到 handler 方法，也可以复制路径。在搜索框按 ↓ 进入列表，按 Enter 打开首条可见结果
+- 命令面板可打开面板、聚焦搜索或筛选控件，也可全量扫描
 - 识别 `@RestController` / `@Controller`、`@RequestMapping`、`@GetMapping` 等，并拼接类与方法上的路径
 - 扫描当前工作区的 Maven / Gradle 多模块，默认增量更新，文件变更后自动刷新，也可手动全量扫描
 - 不访问网络，不依赖 Java 语言服务
