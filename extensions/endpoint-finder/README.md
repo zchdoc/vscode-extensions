@@ -1,3 +1,5 @@
+[English](https://github.com/zchdoc/vscode-extensions/blob/main/extensions/endpoint-finder/README.md) | [简体中文](https://github.com/zchdoc/vscode-extensions/blob/main/extensions/endpoint-finder/README.zh-cn.md)
+
 # Endpoint Navigator
 
 Find, filter, and jump to HTTP endpoints in Java Spring projects.
