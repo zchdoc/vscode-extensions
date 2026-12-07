@@ -1,0 +1,8 @@
+{
+  "description": "从代码块末尾折叠，并快速折叠或展开当前文件。",
+  "command.foldFromEnd": "从块尾折叠",
+  "command.foldAll": "折叠当前文件全部区域",
+  "command.unfoldAll": "展开当前文件全部区域",
+  "configuration.showEndCodeLens": "在至少 20 行的折叠区域末尾附近显示可点击的「折叠此块」。",
+  "configuration.showFileActions": "在编辑器标题栏显示「折叠全部」和「展开全部」按钮。"
+}

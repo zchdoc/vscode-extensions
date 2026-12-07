@@ -77,7 +77,7 @@
   "window.title": "${rootNameShort}",
   "workbench.colorTheme": "Dark 2026",
   "workbench.editor.untitled.labelFormat": "name",
-  "workbench.iconTheme": "vscode-modern-icons",
+  "workbench.iconTheme": "vs-minimal",
   "workbench.list.openMode": "doubleClick",
   "workbench.tree.enableStickyScroll": true,
   "workbench.tree.indent": 12

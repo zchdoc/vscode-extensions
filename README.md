@@ -58,3 +58,4 @@ pnpm --filter endpoint-finder run package
 | 插件 | 状态 | 说明 |
 | --- | --- | --- |
 | [endpoint-finder](./extensions/endpoint-finder) | 第一版可用 | 查找、筛选 Java Spring 项目中的 HTTP endpoint，并跳转到处理方法。需求见 [docs](./docs/endpoint-finder/requirements.md) |
+| [code-folding](./extensions/code-folding) | v1 | 从代码块末尾折叠，以及一键折叠或展开当前文件 |

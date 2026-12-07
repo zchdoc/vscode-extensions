@@ -1,0 +1,438 @@
+{
+  "name": "code-folding-jet",
+  "displayName": "JetFold",
+  "description": "%description%",
+  "version": "0.1.1",
+  "publisher": "orinreid",
+  "private": false,
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Other"
+  ],
+  "keywords": [
+    "code folding",
+    "folding",
+    "jetbrains",
+    "bottom fold",
+    "auto fold",
+    "json folding",
+    "java",
+    "editor-fold"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "jetfold.openSettings",
+        "title": "%cmd.openSettings%",
+        "icon": "$(settings-gear)"
+      },
+      {
+        "command": "jetfold.foldAll",
+        "title": "%cmd.foldAll%",
+        "icon": "$(collapse-all)"
+      },
+      {
+        "command": "jetfold.unfoldAll",
+        "title": "%cmd.unfoldAll%",
+        "icon": "$(expand-all)"
+      },
+      {
+        "command": "jetfold.foldCurrentBlock",
+        "title": "%cmd.foldCurrentBlock%",
+        "icon": "$(fold-up)"
+      },
+      {
+        "command": "jetfold.foldByCategory",
+        "title": "%cmd.foldByCategory%",
+        "icon": "$(list-filter)"
+      },
+      {
+        "command": "jetfold.unfoldByCategory",
+        "title": "%cmd.unfoldByCategory%"
+      },
+      {
+        "command": "jetfold.applyDefaultFolding",
+        "title": "%cmd.applyDefaultFolding%"
+      },
+      {
+        "command": "jetfold.toggleBottomFoldMode",
+        "title": "%cmd.toggleBottomFoldMode%"
+      },
+      {
+        "command": "jetfold.toggleInlineFolding",
+        "title": "%cmd.toggleInlineFolding%"
+      },
+      {
+        "command": "jetfold.toggleFoldingArrows",
+        "title": "%cmd.toggleFoldingArrows%"
+      },
+      {
+        "command": "jetfold.foldRangeAt",
+        "title": "JetFold: Fold Range At Line"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "jetfold.foldRangeAt",
+          "when": "false"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "jetfold.foldAll",
+          "when": "config.jetfold.toolbar.showFoldAll",
+          "group": "navigation@10"
+        },
+        {
+          "command": "jetfold.unfoldAll",
+          "when": "config.jetfold.toolbar.showUnfoldAll",
+          "group": "navigation@11"
+        },
+        {
+          "command": "jetfold.foldCurrentBlock",
+          "when": "config.jetfold.toolbar.showFoldCurrentBlock",
+          "group": "navigation@12"
+        },
+        {
+          "command": "jetfold.foldByCategory",
+          "when": "config.jetfold.toolbar.showFoldByCategory",
+          "group": "navigation@13"
+        },
+        {
+          "command": "jetfold.openSettings",
+          "group": "jetfold@1"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "jetfold.foldCurrentBlock",
+          "group": "navigation@50"
+        },
+        {
+          "command": "jetfold.foldByCategory",
+          "group": "navigation@51"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "jetfold.foldCurrentBlock",
+        "key": "ctrl+alt+[",
+        "mac": "cmd+alt+[",
+        "when": "editorTextFocus"
+      }
+    ],
+    "configuration": {
+      "title": "JetFold",
+      "properties": {
+        "jetfold.enabled": {
+          "type": "boolean",
+          "default": true,
+          "order": 1,
+          "description": "%cfg.enabled%"
+        },
+        "jetfold.autoFoldOnOpen": {
+          "type": "boolean",
+          "default": true,
+          "order": 2,
+          "description": "%cfg.autoFoldOnOpen%"
+        },
+        "jetfold.protectCursorOnAutoFold": {
+          "type": "boolean",
+          "default": true,
+          "order": 3,
+          "description": "%cfg.protectCursorOnAutoFold%"
+        },
+        "jetfold.maxFileLines": {
+          "type": "number",
+          "default": 20000,
+          "minimum": 500,
+          "order": 4,
+          "description": "%cfg.maxFileLines%"
+        },
+        "jetfold.excludePatterns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "**/node_modules/**",
+            "**/dist/**",
+            "**/out/**",
+            "**/*.min.*"
+          ],
+          "order": 5,
+          "description": "%cfg.excludePatterns%"
+        },
+        "jetfold.bottomFold.mode": {
+          "type": "string",
+          "enum": [
+            "codelens",
+            "inlayHint",
+            "both",
+            "hoverOnly",
+            "off"
+          ],
+          "enumDescriptions": [
+            "%cfg.bottomFold.mode.codelens%",
+            "%cfg.bottomFold.mode.inlayHint%",
+            "%cfg.bottomFold.mode.both%",
+            "%cfg.bottomFold.mode.hoverOnly%",
+            "%cfg.bottomFold.mode.off%"
+          ],
+          "default": "codelens",
+          "order": 10,
+          "description": "%cfg.bottomFold.mode%"
+        },
+        "jetfold.bottomFold.minLines": {
+          "type": "number",
+          "default": 6,
+          "minimum": 3,
+          "order": 11,
+          "description": "%cfg.bottomFold.minLines%"
+        },
+        "jetfold.bottomFold.revealHeaderAfterFold": {
+          "type": "boolean",
+          "default": true,
+          "order": 12,
+          "description": "%cfg.bottomFold.revealHeaderAfterFold%"
+        },
+        "jetfold.toolbar.showFoldAll": {
+          "type": "boolean",
+          "default": true,
+          "order": 20,
+          "description": "%cfg.toolbar.showFoldAll%"
+        },
+        "jetfold.toolbar.showUnfoldAll": {
+          "type": "boolean",
+          "default": true,
+          "order": 21,
+          "description": "%cfg.toolbar.showUnfoldAll%"
+        },
+        "jetfold.toolbar.showFoldCurrentBlock": {
+          "type": "boolean",
+          "default": true,
+          "order": 22,
+          "description": "%cfg.toolbar.showFoldCurrentBlock%"
+        },
+        "jetfold.toolbar.showFoldByCategory": {
+          "type": "boolean",
+          "default": false,
+          "order": 23,
+          "description": "%cfg.toolbar.showFoldByCategory%"
+        },
+        "jetfold.general.fileHeader": {
+          "type": "boolean",
+          "default": true,
+          "order": 30,
+          "description": "%cfg.general.fileHeader%"
+        },
+        "jetfold.general.imports": {
+          "type": "boolean",
+          "default": true,
+          "order": 31,
+          "description": "%cfg.general.imports%"
+        },
+        "jetfold.general.documentationComments": {
+          "type": "boolean",
+          "default": false,
+          "order": 32,
+          "description": "%cfg.general.documentationComments%"
+        },
+        "jetfold.general.methodBodies": {
+          "type": "boolean",
+          "default": false,
+          "order": 33,
+          "description": "%cfg.general.methodBodies%"
+        },
+        "jetfold.general.customFoldingRegions": {
+          "type": "boolean",
+          "default": false,
+          "order": 34,
+          "description": "%cfg.general.customFoldingRegions%"
+        },
+        "jetfold.general.multilineComments": {
+          "type": "boolean",
+          "default": false,
+          "order": 35,
+          "description": "%cfg.general.multilineComments%"
+        },
+        "jetfold.general.endOfLineCommentsSequence": {
+          "type": "boolean",
+          "default": false,
+          "order": 36,
+          "description": "%cfg.general.endOfLineCommentsSequence%"
+        },
+        "jetfold.java.oneLineMethods": {
+          "type": "boolean",
+          "default": true,
+          "order": 40,
+          "description": "%cfg.java.oneLineMethods%"
+        },
+        "jetfold.java.simplePropertyAccessors": {
+          "type": "boolean",
+          "default": false,
+          "order": 41,
+          "description": "%cfg.java.simplePropertyAccessors%"
+        },
+        "jetfold.java.innerClasses": {
+          "type": "boolean",
+          "default": false,
+          "order": 42,
+          "description": "%cfg.java.innerClasses%"
+        },
+        "jetfold.java.anonymousClasses": {
+          "type": "boolean",
+          "default": false,
+          "order": 43,
+          "description": "%cfg.java.anonymousClasses%"
+        },
+        "jetfold.java.annotations": {
+          "type": "boolean",
+          "default": false,
+          "order": 44,
+          "description": "%cfg.java.annotations%"
+        },
+        "jetfold.java.jpaQueries": {
+          "type": "boolean",
+          "default": true,
+          "order": 45,
+          "description": "%cfg.java.jpaQueries%"
+        },
+        "jetfold.json.showKeyCount": {
+          "type": "boolean",
+          "default": true,
+          "order": 50,
+          "description": "%cfg.json.showKeyCount%"
+        },
+        "jetfold.json.showFirstKey": {
+          "type": "boolean",
+          "default": false,
+          "order": 51,
+          "description": "%cfg.json.showFirstKey%"
+        },
+        "jetfold.json.preferredSummaryKeys": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "id",
+            "name",
+            "title"
+          ],
+          "order": 52,
+          "description": "%cfg.json.preferredSummaryKeys%"
+        },
+        "jetfold.markdown.collapseFrontMatter": {
+          "type": "boolean",
+          "default": true,
+          "order": 60,
+          "description": "%cfg.markdown.collapseFrontMatter%"
+        },
+        "jetfold.markdown.collapseTables": {
+          "type": "boolean",
+          "default": false,
+          "order": 61,
+          "description": "%cfg.markdown.collapseTables%"
+        },
+        "jetfold.markdown.collapseCodeFences": {
+          "type": "boolean",
+          "default": false,
+          "order": 62,
+          "description": "%cfg.markdown.collapseCodeFences%"
+        },
+        "jetfold.markdown.collapseToc": {
+          "type": "boolean",
+          "default": true,
+          "order": 63,
+          "description": "%cfg.markdown.collapseToc%"
+        },
+        "jetfold.yaml.limitFoldedLength": {
+          "type": "number",
+          "default": 20,
+          "minimum": 8,
+          "maximum": 120,
+          "order": 70,
+          "description": "%cfg.yaml.limitFoldedLength%"
+        },
+        "jetfold.kubernetes.envVar": {
+          "type": "boolean",
+          "default": true,
+          "order": 71,
+          "description": "%cfg.kubernetes.envVar%"
+        },
+        "jetfold.kubernetes.execAction": {
+          "type": "boolean",
+          "default": true,
+          "order": 72,
+          "description": "%cfg.kubernetes.execAction%"
+        },
+        "jetfold.summary.enabled": {
+          "type": "boolean",
+          "default": true,
+          "order": 80,
+          "description": "%cfg.summary.enabled%"
+        },
+        "jetfold.summary.showLineCountFallback": {
+          "type": "boolean",
+          "default": true,
+          "order": 81,
+          "description": "%cfg.summary.showLineCountFallback%"
+        },
+        "jetfold.inline.enabled": {
+          "type": "boolean",
+          "default": true,
+          "order": 90,
+          "description": "%cfg.inline.enabled%"
+        },
+        "jetfold.inline.dataUris": {
+          "type": "boolean",
+          "default": true,
+          "order": 91,
+          "description": "%cfg.inline.dataUris%"
+        },
+        "jetfold.inline.markdownLinks": {
+          "type": "boolean",
+          "default": false,
+          "order": 92,
+          "description": "%cfg.inline.markdownLinks%"
+        },
+        "jetfold.inline.htmlStyleAttribute": {
+          "type": "boolean",
+          "default": false,
+          "order": 93,
+          "description": "%cfg.inline.htmlStyleAttribute%"
+        },
+        "jetfold.inline.minLength": {
+          "type": "number",
+          "default": 28,
+          "minimum": 10,
+          "order": 94,
+          "description": "%cfg.inline.minLength%"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "clean": "node -e \"require('fs').rmSync('out',{recursive:true,force:true}); require('fs').rmSync('out-test',{recursive:true,force:true})\"",
+    "test": "tsc -p tsconfig.test.json && node --test ./out-test/tests/*.test.js",
+    "package": "pnpm run build && vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.0",
+    "@types/vscode": "^1.90.0",
+    "@vscode/vsce": "^3.6.0",
+    "typescript": "^5.9.3"
+  }
+}

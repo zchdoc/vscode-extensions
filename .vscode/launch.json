@@ -12,6 +12,18 @@
         "${workspaceFolder}/extensions/endpoint-finder/out/**/*.js"
       ],
       "preLaunchTask": "build-extensions"
+    },
+    {
+      "name": "Run code-folding",
+      "type": "extensionHost",
+      "request": "launch",
+      "args": [
+        "--extensionDevelopmentPath=${workspaceFolder}/extensions/code-folding"
+      ],
+      "outFiles": [
+        "${workspaceFolder}/extensions/code-folding/out/**/*.js"
+      ],
+      "preLaunchTask": "build-code-folding"
     }
   ]
 }

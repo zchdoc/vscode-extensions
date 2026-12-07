@@ -1,0 +1,8 @@
+{
+  "description": "Fold a code block from its end, and collapse or expand the current file.",
+  "command.foldFromEnd": "Fold from Block End",
+  "command.foldAll": "Fold All in Current File",
+  "command.unfoldAll": "Unfold All in Current File",
+  "configuration.showEndCodeLens": "Show a clickable Fold This Block action near the end of regions that span at least 20 lines.",
+  "configuration.showFileActions": "Show Fold All and Unfold All buttons in the editor title bar."
+}

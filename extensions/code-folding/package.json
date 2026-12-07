@@ -1,0 +1,101 @@
+{
+  "name": "code-folding",
+  "displayName": "Code Folding",
+  "description": "%description%",
+  "version": "0.1.0",
+  "publisher": "orinreid",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": ["Other"],
+  "keywords": ["folding", "collapse", "code navigation"],
+  "activationEvents": ["onStartupFinished"],
+  "main": "./out/extension.js",
+  "l10n": "./l10n",
+  "contributes": {
+    "commands": [
+      {
+        "command": "codeFolding.foldFromEnd",
+        "category": "Code Folding",
+        "title": "%command.foldFromEnd%"
+      },
+      {
+        "command": "codeFolding.foldAll",
+        "category": "Code Folding",
+        "title": "%command.foldAll%",
+        "icon": "$(fold)"
+      },
+      {
+        "command": "codeFolding.unfoldAll",
+        "category": "Code Folding",
+        "title": "%command.unfoldAll%",
+        "icon": "$(unfold)"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "codeFolding.foldFromEnd",
+        "key": "ctrl+alt+]",
+        "mac": "cmd+alt+shift+]",
+        "when": "editorTextFocus && foldingEnabled && !isInDiffEditor"
+      }
+    ],
+    "menus": {
+      "editor/lineNumber/context": [
+        {
+          "command": "codeFolding.foldFromEnd",
+          "when": "foldingEnabled && !isInDiffEditor"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "codeFolding.foldAll",
+          "when": "config.codeFolding.showFileActions && resourceLangId && !isInDiffEditor",
+          "group": "navigation@90"
+        },
+        {
+          "command": "codeFolding.unfoldAll",
+          "when": "config.codeFolding.showFileActions && resourceLangId && !isInDiffEditor",
+          "group": "navigation@91"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Code Folding",
+      "properties": {
+        "codeFolding.showEndCodeLens": {
+          "type": "boolean",
+          "default": false,
+          "scope": "language-overridable",
+          "description": "%configuration.showEndCodeLens%"
+        },
+        "codeFolding.showFileActions": {
+          "type": "boolean",
+          "default": true,
+          "scope": "window",
+          "description": "%configuration.showFileActions%"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "clean": "node -e \"require('fs').rmSync('out',{recursive:true,force:true})\"",
+    "package": "pnpm run build && vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.0",
+    "@types/vscode": "^1.90.0",
+    "@vscode/vsce": "^3.6.0",
+    "typescript": "^5.9.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zchdoc/vscode-extensions.git",
+    "directory": "extensions/code-folding"
+  },
+  "bugs": {
+    "url": "https://github.com/zchdoc/vscode-extensions/issues"
+  }
+}

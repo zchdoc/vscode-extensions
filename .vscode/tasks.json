@@ -16,6 +16,12 @@
       }
     },
     {
+      "label": "build-code-folding",
+      "type": "shell",
+      "command": "pnpm --filter code-folding run build",
+      "problemMatcher": "$tsc"
+    },
+    {
       "label": "watch-extensions",
       "type": "shell",
       "command": "pnpm run watch",
