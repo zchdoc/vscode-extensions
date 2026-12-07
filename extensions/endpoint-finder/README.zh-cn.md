@@ -1,10 +1,10 @@
-# Spring Endpoint Finder
+# Endpoint Finder
 
 在 Java Spring 项目中查找、筛选 HTTP endpoint，并跳转到对应的 Java 方法定义。
 
 ## 功能（第一版）
 
-- 活动栏「Spring Endpoints」面板默认按完整路径的 ASCII 顺序平铺，可切换为模块 / Controller 分组
+- 活动栏「Spring Endpoints」webview 面板默认按完整路径的 ASCII 顺序平铺，可切换为模块 / Controller 分组
 - 在面板内输入即可实时搜索路径、HTTP 方法、模块、Controller、方法名和 Java 包名
 - 模块、HTTP 方法和 Controller 筛选支持多选组合，可一键清除
 - 点击结果跳到 handler 方法，也可以复制路径。在搜索框按 ↓ 进入列表，按 Enter 打开首条可见结果
@@ -19,11 +19,11 @@
 
 ```bash
 pnpm install
-pnpm --filter spring-endpoint-finder run build
-pnpm --filter spring-endpoint-finder run test
+pnpm --filter endpoint-finder run build
+pnpm --filter endpoint-finder run test
 ```
 
-用 VS Code / Cursor 打开本仓库根目录，按 F5 启动 `Run spring-endpoint-finder`，再打开一个 Spring 项目工作区（或把该项目加入工作区）即可看到扫描结果。
+用 VS Code / Cursor 打开本仓库根目录，按 F5 启动 `Run endpoint-finder`，再打开一个 Spring 项目工作区（或把该项目加入工作区）即可看到扫描结果。
 
 ## 暂未包含
 

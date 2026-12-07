@@ -10,7 +10,7 @@
     "build": "pnpm -r run build",
     "watch": "pnpm -r --parallel run watch",
     "clean": "pnpm -r run clean",
-    "test": "pnpm --filter spring-endpoint-finder test",
+    "test": "pnpm --filter endpoint-finder test",
     "package": "pnpm -r --filter \"./extensions/**\" run package",
     "build:extensions": "pnpm -r --filter \"./extensions/**\" run build",
     "watch:extensions": "pnpm -r --parallel --filter \"./extensions/**\" run watch"

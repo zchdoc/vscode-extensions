@@ -9,11 +9,11 @@
 ```text
 vscode-extensions/
 ├── extensions/          # 每个 VS Code 插件一个子目录
-│   └── spring-endpoint-finder/
+│   └── endpoint-finder/
 ├── packages/            # 跨插件共享库
 │   └── shared/
 ├── docs/                # 需求与设计文档
-│   └── spring-endpoint-finder/
+│   └── endpoint-finder/
 ├── package.json         # pnpm workspace 根配置与统一脚本
 ├── pnpm-workspace.yaml
 └── tsconfig.base.json   # 各包共享的 TypeScript 配置
@@ -37,24 +37,24 @@ pnpm install
 pnpm build
 pnpm test
 pnpm watch
-pnpm --filter spring-endpoint-finder run build
-pnpm --filter spring-endpoint-finder run package
+pnpm --filter endpoint-finder run build
+pnpm --filter endpoint-finder run package
 ```
 
-用 VS Code / Cursor 打开本仓库根目录后，按 F5 可调试 `spring-endpoint-finder`。调试时建议在 Extension Host 中再打开一个 Spring 项目，以便查看扫描结果并验证跳转。
+用 VS Code / Cursor 打开本仓库根目录后，按 F5 可调试 `endpoint-finder`。调试时建议在 Extension Host 中再打开一个 Spring 项目，以便查看扫描结果并验证跳转。
 
 ## 如何新增一个插件
 
-1. 在 `extensions/<extension-name>/` 创建插件（可参考 `extensions/spring-endpoint-finder/`）
+1. 在 `extensions/<extension-name>/` 创建插件（可参考 `extensions/endpoint-finder/`）
 2. 编写该插件的 `package.json` 和 `tsconfig.json`（`extends` 根目录的 `tsconfig.base.json`）
 3. 在 `docs/<extension-name>/requirements.md` 写下需求，讨论确认后再实现功能
 4. 如需调试，在 `.vscode/launch.json` 增加对应的 Extension Host 配置
 5. 回到仓库根目录执行 `pnpm install` 和 `pnpm build`
 
-插件目录名使用 kebab-case，例如 `spring-endpoint-finder`。
+插件目录名使用 kebab-case，例如 `endpoint-finder`。
 
 ## 当前插件
 
 | 插件 | 状态 | 说明 |
 | --- | --- | --- |
-| [spring-endpoint-finder](./extensions/spring-endpoint-finder) | 第一版可用 | 查找、筛选 Java Spring 项目中的 HTTP endpoint，并跳转到处理方法。需求见 [docs](./docs/spring-endpoint-finder/requirements.md) |
+| [endpoint-finder](./extensions/endpoint-finder) | 第一版可用 | 查找、筛选 Java Spring 项目中的 HTTP endpoint，并跳转到处理方法。需求见 [docs](./docs/endpoint-finder/requirements.md) |

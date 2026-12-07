@@ -12,4 +12,4 @@
 
 | 插件 | 文档 |
 | --- | --- |
-| spring-endpoint-finder | [requirements.md](./spring-endpoint-finder/requirements.md) |
+| endpoint-finder | [requirements.md](./endpoint-finder/requirements.md) |

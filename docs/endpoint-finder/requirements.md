@@ -1,10 +1,10 @@
-# Spring Endpoint Finder 需求文档
+# Endpoint Finder 需求文档
 
 > 状态：第一版范围已确认，按此实现。
 
 ## 背景
 
-现有插件（如 vscode-spring-endpoints）常见问题：扫描不准、缺少部分注解、结果多为弹窗且无法筛选，以及最关键的一点——点击后无法可靠跳转到对应 Java 方法。一个工程里经常有成百上千个 endpoint，没有筛选几乎不可用。目标是做出接近 IntelliJ IDEA Endpoints 工具窗口的体验（参考 `docs/spring-endpoint-finder/tmp/jetbrains-endpoints-screenshot.png`）。
+现有插件（如 vscode-spring-endpoints）常见问题：扫描不准、缺少部分注解、结果多为弹窗且无法筛选，以及最关键的一点——点击后无法可靠跳转到对应 Java 方法。一个工程里经常有成百上千个 endpoint，没有筛选几乎不可用。目标是做出接近 IntelliJ IDEA Endpoints 工具窗口的体验（参考 `docs/endpoint-finder/tmp/jetbrains-endpoints-screenshot.png`）。
 
 ## 第一版（P0）
 

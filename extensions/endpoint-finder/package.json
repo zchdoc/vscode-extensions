@@ -1,16 +1,25 @@
 {
-  "name": "spring-endpoint-finder",
-  "displayName": "Spring Endpoint Finder",
+  "name": "endpoint-finder",
+  "displayName": "Endpoint Finder",
   "icon": "resources/icon.png",
-  "description": "在 Java Spring 项目中查找、筛选 HTTP endpoint，并跳转到对应的处理方法。",
+  "description": "%description%",
   "version": "0.1.0",
   "publisher": "orinreid",
-  "private": true,
+  "private": false,
   "engines": {
     "vscode": "^1.90.0"
   },
-  "categories": ["Programming Languages", "Other"],
-  "keywords": ["spring", "spring boot", "java", "endpoint", "request mapping"],
+  "categories": [
+    "Programming Languages",
+    "Other"
+  ],
+  "keywords": [
+    "spring",
+    "spring boot",
+    "java",
+    "endpoint",
+    "request mapping"
+  ],
   "activationEvents": [
     "workspaceContains:**/*.java",
     "workspaceContains:**/pom.xml",
@@ -97,7 +106,7 @@
       ]
     },
     "configuration": {
-      "title": "Spring Endpoint Finder",
+      "title": "Endpoint Finder",
       "properties": {
         "springEndpointFinder.autoRefresh": {
           "type": "boolean",
@@ -181,6 +190,14 @@
     "@types/vscode": "^1.90.0",
     "@vscode/vsce": "^3.6.0",
     "typescript": "^5.9.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zchdoc/vscode-extensions.git",
+    "directory": "extensions/endpoint-finder"
+  },
+  "homepage": "https://github.com/zchdoc/vscode-extensions/tree/main/extensions/endpoint-finder",
+  "bugs": {
+    "url": "https://github.com/zchdoc/vscode-extensions/issues"
   }
 }
-
