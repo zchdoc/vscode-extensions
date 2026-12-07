@@ -1,4 +1,4 @@
-# Endpoint Finder
+# Endpoint Navigator
 
 Find, filter, and jump to HTTP endpoints in Java Spring projects.
 

@@ -1,4 +1,4 @@
-# Endpoint Finder
+# Endpoint Navigator
 
 在 Java Spring 项目中查找、筛选 HTTP endpoint，并跳转到对应的 Java 方法定义。
 

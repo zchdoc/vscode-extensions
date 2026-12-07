@@ -1,4 +1,4 @@
-# Endpoint Finder 需求文档
+# Endpoint Navigator 需求文档
 
 > 状态：第一版范围已确认，按此实现。
 

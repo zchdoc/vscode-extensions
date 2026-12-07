@@ -1,6 +1,6 @@
 {
   "name": "endpoint-finder",
-  "displayName": "Endpoint Finder",
+  "displayName": "Endpoint Navigator",
   "icon": "resources/icon.png",
   "description": "%description%",
   "version": "0.1.0",
@@ -106,7 +106,7 @@
       ]
     },
     "configuration": {
-      "title": "Endpoint Finder",
+      "title": "Endpoint Navigator",
       "properties": {
         "springEndpointFinder.autoRefresh": {
           "type": "boolean",
