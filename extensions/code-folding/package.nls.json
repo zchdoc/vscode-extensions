@@ -3,6 +3,17 @@
   "command.foldFromEnd": "Fold from Block End",
   "command.foldAll": "Fold All in Current File",
   "command.unfoldAll": "Unfold All in Current File",
-  "configuration.showEndCodeLens": "Show a clickable Fold This Block action near the end of regions that span at least 20 lines.",
+  "configuration.endControlMode": "Choose where to show the block-end folding control.",
+  "configuration.endControlMode.off": "Hide the block-end control.",
+  "configuration.endControlMode.inline": "Show the control at the end of the line. Use the editor’s link gesture or click the action in its hover.",
+  "configuration.endControlMode.codeLens": "Show a single-click action below the last line of the block.",
+  "configuration.endControlStyle": "Show the block-end control as an arrow or text.",
+  "configuration.endControlStyle.arrow": "Show a small upward arrow.",
+  "configuration.endControlStyle.text": "Show the configured label.",
+  "configuration.endControlIcon": "VS Code product icon ID for the block-end arrow in CodeLens mode. Examples: chevron-up and arrow-up.",
+  "configuration.endControlText": "Label for the block-end folding action. Use any language.",
+  "configuration.showEndCodeLens": "Legacy setting for showing block-end folding controls.",
+  "configuration.showEndCodeLens.deprecation": "Use #codeFolding.endControlMode# to choose the block-end control mode.",
+  "configuration.endCodeLensMinLines": "Minimum number of lines in a folding region for the block-end control to appear.",
   "configuration.showFileActions": "Show Fold All and Unfold All buttons in the editor title bar."
 }

@@ -1,21 +1,49 @@
+[English](https://github.com/zchdoc/vscode-extensions/blob/main/extensions/code-folding/README.md) | [简体中文](https://github.com/zchdoc/vscode-extensions/blob/main/extensions/code-folding/README.zh-cn.md)
+
 # Code Folding
 
-在长方法的末尾直接折叠，无需先滚回声明行。也可以从标题栏折叠或展开当前文件的所有原生折叠区域。
+Fold a long method or code block from its closing line without scrolling back to the top. Collapse or expand the whole file from the editor toolbar.
 
-## 从块尾折叠
+## Quick start
 
-- **键盘**。把光标放在方法末尾的闭合括号或方法体最后一行，按 `Ctrl+Alt+]`（Windows / Linux）或 `Cmd+Option+Shift+]`（macOS）。也可在键盘快捷方式里为 `codeFolding.foldFromEnd` 绑定其他按键。
-- **鼠标**。右键点击末尾那一行的行号，选择 **Code Folding: 从块尾折叠**。此入口取右键点击的行，光标可以停在其他位置。
-- **直接单击**。打开设置 `codeFolding.showEndCodeLens`，再点击长块末尾附近的 **折叠此块**。至少 20 行的折叠区域才显示此入口，也需要启用 VS Code 的 `editor.codeLens`。
+| Action | How to use it |
+| --- | --- |
+| Fold from the block end | Place the cursor on the closing brace or the last line of the block. Press `Ctrl+Alt+]` on Windows or Linux, or `Cmd+Option+Shift+]` on macOS. |
+| Fold with the mouse | Right-click the closing line number and choose **Code Folding: Fold from Block End**. The command uses the line you clicked. |
+| Fold or unfold the file | Use **Fold All in Current File** or **Unfold All in Current File** in the editor title bar. |
 
-折叠区间来自当前编辑器的语言服务或缩进策略。闭合位置有歧义时，试试块内最后一个代码行。在多个分栏同时打开同一文件时，使用快捷键可直接在当前分栏折叠。
+View or change the shortcuts in VS Code's Keyboard Shortcuts editor. The block-end command ID is `codeFolding.foldFromEnd`.
 
-## 折叠或展开整个文件
+## Show a fold button at the block end
 
-使用编辑器标题栏的 **折叠当前文件全部区域** 或 **展开当前文件全部区域**。可通过 `codeFolding.showFileActions` 隐藏按钮，或者分别为 `codeFolding.foldAll` 和 `codeFolding.unfoldAll` 绑定快捷键。
+Set `codeFolding.endControlMode` in VS Code settings.
 
-## 本地构建
+| Mode | Behavior |
+| --- | --- |
+| `codeLens` | Shows an arrow below the closing line. Click once to fold. Requires `editor.codeLens`. |
+| `inline` | Shows an arrow on the closing line. Use Ctrl-click on Windows or Linux, Cmd-click on macOS, or click the action in its hover. Requires inlay hints. |
+| `off` | Hides the block-end button. This is the default. |
 
-从仓库根目录运行 `pnpm install`。在「运行和调试」中选择 **Run code-folding**，按 F5 打开扩展开发宿主。使用 `pnpm --filter code-folding run package` 可生成 VSIX。
+In CodeLens mode, the arrow follows the closing line's indentation where possible. If the closing line is the last line of the file and has no trailing newline, use the keyboard shortcut or the line-number menu.
 
-[v1 开发设计](./docs/plan/code-folding-v1.md)
+## Customize
+
+| Setting | Default | What it controls |
+| --- | --- | --- |
+| `codeFolding.endCodeLensMinLines` | `20` | The minimum length of a range that shows a block-end button. Applies to both modes and accepts values of 2 or higher. |
+| `codeFolding.endControlStyle` | `arrow` | Choose an arrow or select `text` to display a label. |
+| `codeFolding.endControlIcon` | `chevron-up` | The [VS Code product icon ID](https://code.visualstudio.com/api/references/icons-in-labels#icon-listing) used for the CodeLens arrow. |
+| `codeFolding.endControlText` | `fold from here` | Label used in text mode and in the arrow's hover. You can use any language. |
+| `codeFolding.showFileActions` | `true` | Shows the fold-all and unfold-all buttons in the title bar. |
+
+If you enabled the older `codeFolding.showEndCodeLens` setting, choose an explicit `codeFolding.endControlMode` to control the display.
+
+## Folding ranges
+
+Code Folding uses the ranges reported by VS Code and language extensions. Available ranges depend on the file type and folding strategy. If a closing line is ambiguous, try the last statement inside the block. If the same file is open in two editor groups, use the keyboard command to fold in the active group.
+
+## Local development
+
+Run `pnpm install` from the repository root. In VS Code, choose **Run code-folding** in Run and Debug and press F5. Run `pnpm --filter code-folding run package` to build a VSIX.
+
+[v1 development plan](https://github.com/zchdoc/vscode-extensions/blob/main/extensions/code-folding/docs/plan/code-folding-v1.md)

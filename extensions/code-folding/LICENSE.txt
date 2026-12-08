@@ -1,0 +1,10 @@
+Code Folding Software License
+
+Copyright (c) 2026 orinreid. All rights reserved.
+
+You may install and use unmodified copies of the Code Folding extension
+that you lawfully obtain. This permission covers both personal and work use.
+
+Except as permitted by applicable law, you must obtain prior written
+permission from the copyright holder to modify or redistribute the extension,
+its source code, or any modified version. All other rights are reserved.

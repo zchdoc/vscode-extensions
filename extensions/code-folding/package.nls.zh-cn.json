@@ -3,6 +3,17 @@
   "command.foldFromEnd": "从块尾折叠",
   "command.foldAll": "折叠当前文件全部区域",
   "command.unfoldAll": "展开当前文件全部区域",
-  "configuration.showEndCodeLens": "在至少 20 行的折叠区域末尾附近显示可点击的「折叠此块」。",
+  "configuration.endControlMode": "选择块尾折叠控件的显示位置。",
+  "configuration.endControlMode.off": "隐藏块尾折叠控件。",
+  "configuration.endControlMode.inline": "在行尾显示控件。使用编辑器的链接点击操作，或悬停后点击弹出的折叠动作。",
+  "configuration.endControlMode.codeLens": "在块尾下一行显示可直接单击的折叠动作。",
+  "configuration.endControlStyle": "将块尾折叠控件显示为小箭头或文字。",
+  "configuration.endControlStyle.arrow": "显示向上的小箭头。",
+  "configuration.endControlStyle.text": "显示自定义文字。",
+  "configuration.endControlIcon": "CodeLens 模式下块尾箭头的 VS Code 产品图标 ID，例如 chevron-up 或 arrow-up。",
+  "configuration.endControlText": "块尾折叠动作的文字，可使用中文或其他语言。",
+  "configuration.showEndCodeLens": "用于显示块尾折叠控件的旧版设置。",
+  "configuration.showEndCodeLens.deprecation": "请使用 #codeFolding.endControlMode# 选择块尾折叠控件的显示模式。",
+  "configuration.endCodeLensMinLines": "显示块尾折叠控件所需的最小折叠区间行数。",
   "configuration.showFileActions": "在编辑器标题栏显示「折叠全部」和「展开全部」按钮。"
 }

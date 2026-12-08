@@ -1,53 +1,40 @@
 import * as vscode from "vscode";
+import { registerEndControls, type EndControlTarget } from "./endControls";
 import { findFoldingTarget, readFoldingRanges } from "./foldingTarget";
 
 const foldFromEndCommand = "codeFolding.foldFromEnd";
-const minimumCodeLensLines = 20;
 
 interface LineMenuTarget {
   uri: vscode.Uri;
   lineNumber: number;
 }
 
-interface CodeLensTarget {
-  uri: vscode.Uri;
-  version: number;
-  start: number;
-  end: number;
-}
-
 export function activate(context: vscode.ExtensionContext): void {
   let foldRequest = 0;
-  const codeLensChanged = new vscode.EventEmitter<void>();
 
   context.subscriptions.push(
-    codeLensChanged,
+    registerEndControls(foldFromEndCommand),
     vscode.window.onDidChangeActiveTextEditor(() => { foldRequest++; }),
     vscode.window.onDidChangeTextEditorSelection(({ textEditor }) => {
       if (textEditor === vscode.window.activeTextEditor) {
         foldRequest++;
       }
     }),
-    vscode.workspace.onDidChangeConfiguration((event) => {
-      if (event.affectsConfiguration("codeFolding.showEndCodeLens") || event.affectsConfiguration("editor.folding")) {
-        codeLensChanged.fire();
-      }
-    }),
     vscode.commands.registerCommand(foldFromEndCommand, async (argument?: unknown) => {
-      const codeLens = isCodeLensTarget(argument) ? argument : undefined;
+      const control = isEndControlTarget(argument) ? argument : undefined;
       const lineMenu = isLineMenuTarget(argument) ? argument : undefined;
-      if (argument !== undefined && !codeLens && !lineMenu) {
+      if (argument !== undefined && !control && !lineMenu) {
         return;
       }
 
-      const editor = await focusTextEditor(codeLens?.uri ?? lineMenu?.uri);
+      const editor = await focusTextEditor(control?.uri ?? lineMenu?.uri.toString());
       if (!editor || !canFold(editor)) {
         return;
       }
       const { document } = editor;
       const version = document.version;
       const request = ++foldRequest;
-      if (codeLens && codeLens.version !== version) {
+      if (control && control.version !== version) {
         return;
       }
       const line = lineMenu ? lineMenu.lineNumber - 1 : editor.selection.active.line;
@@ -68,8 +55,8 @@ export function activate(context: vscode.ExtensionContext): void {
           status(vscode.l10n.t("This file has no available folding ranges."));
           return;
         }
-        const target = codeLens
-          ? ranges.find(({ start, end }) => start === codeLens.start && end === codeLens.end)
+        const target = control
+          ? ranges.find(({ start, end }) => start === control.start && end === control.end)
           : await findFoldingTarget(document, ranges, position, !lineMenu);
         if (!isCurrent() || !foldingEnabled(document)) {
           return;
@@ -97,39 +84,7 @@ export function activate(context: vscode.ExtensionContext): void {
       foldRequest++;
       return foldFile("editor.unfoldAll", argument);
     }),
-    vscode.languages.registerCodeLensProvider("*", {
-      onDidChangeCodeLenses: codeLensChanged.event,
-      provideCodeLenses: provideEndCodeLenses,
-    }),
   );
-}
-
-async function provideEndCodeLenses(
-  document: vscode.TextDocument,
-  token: vscode.CancellationToken,
-): Promise<vscode.CodeLens[]> {
-  if (!vscode.workspace.getConfiguration("codeFolding", document).get<boolean>("showEndCodeLens")
-    || !foldingEnabled(document)) {
-    return [];
-  }
-  const version = document.version;
-  const ranges = await readFoldingRanges(document).catch(() => []);
-  if (token.isCancellationRequested || document.version !== version) {
-    return [];
-  }
-  const lenses = new Map<number, vscode.CodeLens>();
-  for (const { start, end } of ranges) {
-    if (end - start + 1 < minimumCodeLensLines || lenses.has(end)) {
-      continue;
-    }
-    const target: CodeLensTarget = { uri: document.uri, version, start, end };
-    lenses.set(end, new vscode.CodeLens(new vscode.Range(end, 0, end, 0), {
-      title: vscode.l10n.t("Fold This Block"),
-      command: foldFromEndCommand,
-      arguments: [target],
-    }));
-  }
-  return [...lenses.values()];
 }
 
 async function foldFile(command: "editor.foldAll" | "editor.unfoldAll", argument: unknown): Promise<void> {
@@ -138,7 +93,7 @@ async function foldFile(command: "editor.foldAll" | "editor.unfoldAll", argument
       status(vscode.l10n.t("Focus the text editor you want to fold and run the command again."));
       return;
     }
-    const editor = await focusTextEditor(argument);
+    const editor = await focusTextEditor(argument?.toString());
     if (editor && canFold(editor) && vscode.window.activeTextEditor === editor) {
       await vscode.commands.executeCommand(command);
     }
@@ -147,15 +102,15 @@ async function foldFile(command: "editor.foldAll" | "editor.unfoldAll", argument
   }
 }
 
-async function focusTextEditor(uri?: vscode.Uri): Promise<vscode.TextEditor | undefined> {
+async function focusTextEditor(uri?: string): Promise<vscode.TextEditor | undefined> {
   const active = vscode.window.activeTextEditor;
   if (!uri && active && isPlainTextEditor(active)) {
     return active;
   }
   if (uri) {
     const visible = vscode.window.visibleTextEditors.filter((editor) =>
-      editor.document.uri.toString() === uri.toString() && isPlainTextEditor(editor));
-    // Menu and CodeLens arguments identify the document, not the view column.
+      editor.document.uri.toString() === uri && isPlainTextEditor(editor));
+    // Mouse action arguments identify the document, not the view column.
     // If it is open twice, a mouse command must not guess which copy to fold.
     if (visible.length === 1) {
       const editor = visible[0];
@@ -199,9 +154,9 @@ function isLineMenuTarget(argument: unknown): argument is LineMenuTarget {
     && "lineNumber" in argument && Number.isInteger(argument.lineNumber);
 }
 
-function isCodeLensTarget(argument: unknown): argument is CodeLensTarget {
+function isEndControlTarget(argument: unknown): argument is EndControlTarget {
   return typeof argument === "object" && argument !== null
-    && "uri" in argument && argument.uri instanceof vscode.Uri
+    && "uri" in argument && typeof argument.uri === "string" && argument.uri.length > 0
     && "version" in argument && Number.isInteger(argument.version)
     && "start" in argument && Number.isInteger(argument.start)
     && "end" in argument && Number.isInteger(argument.end);

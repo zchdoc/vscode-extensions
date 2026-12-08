@@ -1,5 +1,4 @@
 {
-  "Fold This Block": "折叠此块",
   "Focus the text editor you want to fold and run the command again.": "请将焦点放到要折叠的文本编辑器，再执行命令。",
   "Folding is disabled for this editor.": "当前编辑器已关闭折叠。",
   "This file has no available folding ranges.": "当前文件没有可用的折叠区间。",
