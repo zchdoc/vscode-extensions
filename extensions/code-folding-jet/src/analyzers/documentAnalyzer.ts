@@ -1,41 +1,47 @@
 import { DetectedRange, DocumentAnalysis, JetFoldConfig } from "../core/types";
+import { analyzeBat } from "./batAnalyzer";
 import { analyzeBraceBlocks } from "./braceBlockAnalyzer";
 import { analyzeGeneral } from "./generalAnalyzer";
 import { analyzeInlineFolds } from "./inlineAnalyzer";
 import { analyzeJava } from "./javaAnalyzer";
 import { analyzeJson } from "./jsonAnalyzer";
+import { DynamicLanguageSyntax, resolveCanonicalLanguageId } from "./languageFamily";
 import { analyzeMarkdown } from "./markdownAnalyzer";
 import { analyzeYamlK8s } from "./yamlK8sAnalyzer";
 
 /**
- * Pure document analysis entry point combining universal and language-specific analyzers.
+ * Pure document analysis entry point combining universal, family-mapped,
+ * and dynamically discovered VS Code language-configuration analyzers.
  */
 export function analyzeDocumentText(
   source: string,
   languageId: string,
   config: JetFoldConfig,
+  dynamicSyntax?: DynamicLanguageSyntax,
 ): DocumentAnalysis {
   const lines = source.split(/\r?\n/);
-  const lang = languageId.toLowerCase();
+  const lang = resolveCanonicalLanguageId(languageId);
   const ranges: DetectedRange[] = [];
 
-  // Universal cross-language rules (file header, comments, imports, <editor-fold>, #region)
+  // Universal cross-language rules (file header, comments, imports, <editor-fold>, #region, dynamic markers)
   if (lang !== "json") {
-    ranges.push(...analyzeGeneral(lines, lang));
+    ranges.push(...analyzeGeneral(lines, lang, dynamicSyntax));
   }
 
-  // Brace-delimited blocks (enables 2-line empty blocks like `if () {\n}` and reliable bottom-fold targets)
-  ranges.push(...analyzeBraceBlocks(source, lang));
+  // Brace-delimited blocks (supports known brace families + any installed extension declaring `{}` brackets)
+  ranges.push(...analyzeBraceBlocks(source, lang, dynamicSyntax));
 
-  // Language-specific analyzers
+  // Language-specific analyzers (automatically covers mapped families like dockercompose->yaml, snippets->jsonc, mdx->markdown)
   if (lang === "java") {
     ranges.push(...analyzeJava(source, lines));
   } else if (lang === "json" || lang === "jsonc") {
     ranges.push(...analyzeJson(source, config.json));
   } else if (lang === "markdown") {
     ranges.push(...analyzeMarkdown(lines));
-  } else if (lang === "yaml" || lang === "yml") {
+  } else if (lang === "yaml") {
     ranges.push(...analyzeYamlK8s(lines, config.yaml.limitFoldedLength));
+  } else if (lang === "bat") {
+    ranges.push(...analyzeBat(lines));
   }
 
   // Build startLine -> summary map (prefer specialized semantic summaries)

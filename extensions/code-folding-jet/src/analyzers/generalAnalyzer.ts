@@ -1,4 +1,5 @@
 import { DetectedRange, truncateText } from "../core/types";
+import { DynamicLanguageSyntax } from "./languageFamily";
 import { getLanguageSyntax, LanguageCommentSyntax } from "./languageSyntax";
 
 interface RegionOpen {
@@ -6,10 +7,10 @@ interface RegionOpen {
   label: string;
 }
 
-const EDITOR_FOLD_OPEN = /(?:\/\/|#|<!--|--|\/\*)\s*<editor-fold\b([^>]*)>/i;
-const EDITOR_FOLD_CLOSE = /(?:\/\/|#|<!--|--|\/\*)\s*<\/editor-fold>/i;
-const REGION_OPEN = /^(?:\/\/|#|<!--|--|\/\*)\s*#?region\b(.*)$/i;
-const REGION_CLOSE = /^(?:\/\/|#|<!--|--|\/\*)\s*#?endregion\b/i;
+const EDITOR_FOLD_OPEN = /(?:\/\/|#|<!--|--|\/\*|<#|::|\brem\b)\s*<editor-fold\b([^>]*)>/i;
+const EDITOR_FOLD_CLOSE = /(?:\/\/|#|<!--|--|\/\*|<#|::|\brem\b)\s*<\/editor-fold>/i;
+const REGION_OPEN = /^(?:\/\/|#|<!--|--|\/\*|<#|::|rem\b)\s*#?region\b(.*)$/i;
+const REGION_CLOSE = /^(?:\/\/|#|<!--|--|\/\*|<#|::|rem\b)\s*#?endregion\b/i;
 
 /**
  * Cross-language analyzer supporting all 14+ user languages:
@@ -20,18 +21,26 @@ const REGION_CLOSE = /^(?:\/\/|#|<!--|--|\/\*)\s*#?endregion\b/i;
  * - Consecutive single-line comments (//, #, --)
  * - Import / Include / Use / Using blocks (including Go `import ( ... )`)
  */
-export function analyzeGeneral(lines: readonly string[], languageId: string): DetectedRange[] {
-  const syntax = getLanguageSyntax(languageId);
+export function analyzeGeneral(
+  lines: readonly string[],
+  languageId: string,
+  dynamicSyntax?: DynamicLanguageSyntax,
+): DetectedRange[] {
+  const syntax = getLanguageSyntax(languageId, dynamicSyntax);
   const ranges: DetectedRange[] = [];
 
-  detectCustomRegions(lines, ranges);
+  detectCustomRegions(lines, syntax, ranges);
   detectCommentsAndFileHeader(lines, syntax, ranges);
   detectImports(lines, syntax, ranges);
 
   return ranges;
 }
 
-function detectCustomRegions(lines: readonly string[], out: DetectedRange[]): void {
+function detectCustomRegions(
+  lines: readonly string[],
+  syntax: LanguageCommentSyntax,
+  out: DetectedRange[],
+): void {
   const stack: RegionOpen[] = [];
 
   for (let i = 0; i < lines.length; i += 1) {
@@ -69,6 +78,7 @@ function detectCustomRegions(lines: readonly string[], out: DetectedRange[]): vo
       const rawLabel = (regionOpenMatch[1] ?? "")
         .replace(/-->\s*$/, "")
         .replace(/\*\/\s*$/, "")
+        .replace(/#>\s*$/, "")
         .trim();
       stack.push({ line: i, label: rawLabel || "region" });
       continue;
@@ -86,6 +96,28 @@ function detectCustomRegions(lines: readonly string[], out: DetectedRange[]): vo
           label: open.label,
           summary: open.label !== "region" ? truncateText(open.label, 48) : undefined,
         });
+      }
+      continue;
+    }
+
+    // Also support extension-defined `folding.markers` from VS Code language-configuration.json
+    if (syntax.customMarkerStart && syntax.customMarkerEnd) {
+      if (syntax.customMarkerStart.test(lines[i])) {
+        stack.push({ line: i, label: trimmed });
+        continue;
+      }
+      if (syntax.customMarkerEnd.test(lines[i])) {
+        const open = stack.pop();
+        if (open && i > open.line) {
+          out.push({
+            startLine: open.line,
+            endLine: i,
+            category: "customRegion",
+            provideRange: true,
+            kind: "region",
+            label: open.label,
+          });
+        }
       }
     }
   }
@@ -108,8 +140,13 @@ function detectCommentsAndFileHeader(
       continue;
     }
 
-    // Allow shebang or XML prolog above file header without marking code started.
-    if (!seenNonHeaderCode && (trimmed.startsWith("#!") || trimmed.startsWith("<?xml"))) {
+    // Allow shebang, XML prolog, or Batch @echo off above file header without marking code started.
+    if (
+      !seenNonHeaderCode &&
+      (trimmed.startsWith("#!") ||
+        trimmed.startsWith("<?xml") ||
+        /^@?echo\s+(?:off|on)\b/i.test(trimmed))
+    ) {
       i += 1;
       continue;
     }
@@ -149,9 +186,9 @@ function detectCommentsAndFileHeader(
       continue;
     }
 
-    // 2. C-style block comments /* ... */ and doc comments /** ... */
+    // 2. Block comments (/* ... */, <# ... #>) and doc comments (/** ... */, PowerShell comment help)
     if (syntax.blockStart && syntax.blockEnd && trimmed.startsWith(syntax.blockStart)) {
-      const isDoc =
+      let isDoc =
         Boolean(syntax.docBlockStart) &&
         trimmed.startsWith(syntax.docBlockStart!) &&
         !trimmed.startsWith("/***");
@@ -160,6 +197,14 @@ function detectCommentsAndFileHeader(
       const closeAfterStart = trimmed.indexOf(syntax.blockEnd, syntax.blockStart.length);
       if (closeAfterStart === -1) {
         end = findClosingLine(lines, i + 1, syntax.blockEnd);
+      }
+      if (!isDoc && syntax.powershellHelpComments && end >= start) {
+        for (let k = start; k <= end; k += 1) {
+          if (/^\s*\.(?:SYNOPSIS|DESCRIPTION|PARAMETER|EXAMPLE|INPUTS|OUTPUTS|NOTES|LINK)\b/i.test(lines[k])) {
+            isDoc = true;
+            break;
+          }
+        }
       }
       if (end > start) {
         const isHeader = !seenNonHeaderCode && !foundFileHeader;
@@ -226,14 +271,20 @@ function detectCommentsAndFileHeader(
       continue;
     }
 
-    // 5. Consecutive single-line comments (//, #, --)
-    if (syntax.lineComment && trimmed.startsWith(syntax.lineComment)) {
+    // 5. Consecutive single-line comments (//, #, --, ::, REM)
+    const isSingleComment = (text: string): boolean =>
+      Boolean(
+        (syntax.lineComment && text.startsWith(syntax.lineComment)) ||
+          (syntax.lineCommentRegex && syntax.lineCommentRegex.test(text)),
+      );
+
+    if (isSingleComment(trimmed)) {
       const start = i;
       let end = i;
       while (end + 1 < lines.length) {
         const nextTrimmed = lines[end + 1].trim();
         if (
-          !nextTrimmed.startsWith(syntax.lineComment) ||
+          !isSingleComment(nextTrimmed) ||
           (syntax.docLineComment && nextTrimmed.startsWith(syntax.docLineComment)) ||
           EDITOR_FOLD_OPEN.test(nextTrimmed) ||
           EDITOR_FOLD_CLOSE.test(nextTrimmed) ||

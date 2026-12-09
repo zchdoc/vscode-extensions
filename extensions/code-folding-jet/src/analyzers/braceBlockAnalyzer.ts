@@ -1,4 +1,5 @@
 import { DetectedRange } from "../core/types";
+import { DynamicLanguageSyntax, resolveCanonicalLanguageId } from "./languageFamily";
 
 const BRACE_LANGUAGES = new Set([
   "java",
@@ -19,20 +20,43 @@ const BRACE_LANGUAGES = new Set([
   "css",
   "scss",
   "less",
+  "powershell",
+  "shellscript",
 ]);
 
 /**
- * Lightweight single-pass `{ ... }` block scanner for C-like / brace languages.
- * Properly ignores comments and string/template literals.
+ * Lightweight single-pass `{ ... }` block scanner for C-like, PowerShell, and Shell languages.
+ * Properly handles language-specific comments and string/here-string escaping rules.
  * Emits `provideRange: true` for 2-line empty blocks (e.g. `if () {\n}`) that
  * language servers typically omit, ensuring they are genuinely foldable in VS Code.
  */
-export function analyzeBraceBlocks(source: string, languageId: string): DetectedRange[] {
-  const lang = languageId.toLowerCase();
-  if (!BRACE_LANGUAGES.has(lang)) {
+export function analyzeBraceBlocks(
+  source: string,
+  languageId: string,
+  dynamicSyntax?: DynamicLanguageSyntax,
+): DetectedRange[] {
+  const lang = resolveCanonicalLanguageId(languageId);
+  const isKnownBraceLang = BRACE_LANGUAGES.has(lang);
+  const isDynamicBraceLang = !isKnownBraceLang && Boolean(dynamicSyntax?.hasBraces);
+  if (!isKnownBraceLang && !isDynamicBraceLang) {
     return [];
   }
 
+  if (lang === "powershell") {
+    return analyzePowerShellBlocks(source);
+  }
+
+  const lineCommentToken = isDynamicBraceLang
+    ? dynamicSyntax?.lineComment
+    : lang === "shellscript"
+      ? "#"
+      : "//";
+  const blockCommentPair: [string, string] | undefined = isDynamicBraceLang
+    ? dynamicSyntax?.blockComment
+    : lang === "shellscript"
+      ? undefined
+      : ["/*", "*/"];
+  const isHashCommentLang = lang === "shellscript";
   const ranges: DetectedRange[] = [];
   const stack: number[] = [];
   let i = 0;
@@ -40,6 +64,7 @@ export function analyzeBraceBlocks(source: string, languageId: string): Detected
   const len = source.length;
 
   const peek = (offset = 0): string => source[i + offset] ?? "";
+  const startsWithAt = (token: string): boolean => source.startsWith(token, i);
   const advance = (): string => {
     const ch = source[i];
     i += 1;
@@ -52,24 +77,26 @@ export function analyzeBraceBlocks(source: string, languageId: string): Detected
   while (i < len) {
     const ch = peek();
 
-    // Line comment //
-    if (ch === "/" && peek(1) === "/") {
+    if (lineCommentToken && startsWithAt(lineCommentToken)) {
       while (i < len && peek() !== "\n") {
         advance();
       }
       continue;
     }
 
-    // Block comment /* ... */
-    if (ch === "/" && peek(1) === "*") {
-      advance();
-      advance();
+    if (blockCommentPair && startsWithAt(blockCommentPair[0])) {
+      for (let k = 0; k < blockCommentPair[0].length; k += 1) {
+        advance();
+      }
+      const closeTok = blockCommentPair[1];
       while (i < len) {
-        const c = advance();
-        if (c === "*" && peek() === "/") {
-          advance();
+        if (startsWithAt(closeTok)) {
+          for (let k = 0; k < closeTok.length; k += 1) {
+            advance();
+          }
           break;
         }
+        advance();
       }
       continue;
     }
@@ -144,15 +171,16 @@ export function analyzeBraceBlocks(source: string, languageId: string): Detected
       }
 
       const quote = advance();
+      const allowMultiline = isHashCommentLang;
       while (i < len) {
         const c = advance();
-        if (c === "\\") {
+        if (c === "\\" && !(isHashCommentLang && quote === "'")) {
           if (i < len) {
             advance();
           }
           continue;
         }
-        if (c === quote || c === "\n") {
+        if (c === quote || (!allowMultiline && c === "\n")) {
           break;
         }
       }
@@ -200,8 +228,181 @@ export function analyzeBraceBlocks(source: string, languageId: string): Detected
           startLine,
           endLine,
           category: "braceBlock",
-          // Emit FoldingRange for 2-line empty blocks (`if () {\n}`) that LSPs usually skip
-          provideRange: endLine === startLine + 1,
+          provideRange: isHashCommentLang || isDynamicBraceLang || endLine === startLine + 1,
+        });
+      }
+      continue;
+    }
+
+    advance();
+  }
+
+  return ranges;
+}
+
+/**
+ * Dedicated PowerShell `{ ... }` and `( ... )` block scanner:
+ * - Respects `#` line comments and `<# ... #>` block comments (never confuses `/path/*` with C comments)
+ * - Respects PowerShell string rules: `'C:\dir\'` (no backslash escape; `''` escapes `'`),
+ *   `"..."` (backtick `` ` `` escapes, NOT `\`), and `@" ... "@` / `@' ... '@` here-strings
+ * - Marks `provideRange: true` so functions, `param(...)`, hashtables `@{...}`, and blocks
+ *   remain 100% foldable even without `ms-vscode.powershell` LSP installed.
+ */
+function analyzePowerShellBlocks(source: string): DetectedRange[] {
+  const ranges: DetectedRange[] = [];
+  const braceStack: number[] = [];
+  const parenStack: number[] = [];
+  let i = 0;
+  let line = 0;
+  const len = source.length;
+
+  const peek = (offset = 0): string => source[i + offset] ?? "";
+  const advance = (): string => {
+    const ch = source[i];
+    i += 1;
+    if (ch === "\n") {
+      line += 1;
+    }
+    return ch;
+  };
+
+  while (i < len) {
+    const ch = peek();
+
+    // PowerShell block comment <# ... #>
+    if (ch === "<" && peek(1) === "#") {
+      advance();
+      advance();
+      while (i < len) {
+        if (peek() === "#" && peek(1) === ">") {
+          advance();
+          advance();
+          break;
+        }
+        advance();
+      }
+      continue;
+    }
+
+    // PowerShell single-line comment #
+    if (ch === "#") {
+      while (i < len && peek() !== "\n") {
+        advance();
+      }
+      continue;
+    }
+
+    // PowerShell here-strings: @" \r?\n ... \n"@ or @' \r?\n ... \n'@
+    if (
+      ch === "@" &&
+      (peek(1) === '"' || peek(1) === "'") &&
+      (peek(2) === "\n" || (peek(2) === "\r" && peek(3) === "\n"))
+    ) {
+      const quote = peek(1);
+      advance();
+      advance();
+      let atLineStart = false;
+      while (i < len) {
+        const c = advance();
+        if (c === "\n") {
+          atLineStart = true;
+          continue;
+        }
+        if (atLineStart && c === quote && peek() === "@") {
+          advance();
+          break;
+        }
+        if (c !== "\r") {
+          atLineStart = false;
+        }
+      }
+      continue;
+    }
+
+    // PowerShell single-quoted literal '...' (no backslash or backtick escaping; '' escapes ')
+    if (ch === "'") {
+      advance();
+      while (i < len) {
+        const c = advance();
+        if (c === "'") {
+          if (peek() === "'") {
+            advance();
+            continue;
+          }
+          break;
+        }
+      }
+      continue;
+    }
+
+    // PowerShell double-quoted literal "..." (backtick ` escapes next char, NOT \)
+    if (ch === '"') {
+      advance();
+      while (i < len) {
+        const c = advance();
+        if (c === "`") {
+          if (i < len) {
+            advance();
+          }
+          continue;
+        }
+        if (c === '"' && peek() === '"') {
+          advance();
+          continue;
+        }
+        if (c === '"') {
+          break;
+        }
+      }
+      continue;
+    }
+
+    // Backtick escape outside strings (e.g. line continuation or literal char)
+    if (ch === "`") {
+      advance();
+      if (i < len) {
+        advance();
+      }
+      continue;
+    }
+
+    if (ch === "{") {
+      braceStack.push(line);
+      advance();
+      continue;
+    }
+
+    if (ch === "}") {
+      const startLine = braceStack.pop();
+      const endLine = line;
+      advance();
+      if (startLine !== undefined && endLine > startLine) {
+        ranges.push({
+          startLine,
+          endLine,
+          category: "braceBlock",
+          provideRange: true,
+        });
+      }
+      continue;
+    }
+
+    if (ch === "(") {
+      parenStack.push(line);
+      advance();
+      continue;
+    }
+
+    if (ch === ")") {
+      const startLine = parenStack.pop();
+      const endLine = line;
+      advance();
+      if (startLine !== undefined && endLine > startLine) {
+        ranges.push({
+          startLine,
+          endLine,
+          category: "braceBlock",
+          provideRange: true,
         });
       }
       continue;

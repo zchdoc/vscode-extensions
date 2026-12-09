@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { analyzeDocumentText } from "../src/analyzers/documentAnalyzer";
 import { analyzeGeneral } from "../src/analyzers/generalAnalyzer";
+import {
+  parseLanguageConfigurationJsonc,
+  resolveCanonicalLanguageId,
+} from "../src/analyzers/languageFamily";
+import { DEFAULT_CONFIG } from "../src/core/types";
 
 test("detects JetBrains <editor-fold> and #region custom folding regions", () => {
   const source = [
@@ -116,4 +122,90 @@ test("detects grouped imports across Java, Go, Python, Rust, and C++", () => {
   const cppLines = ["#include <vector>", "#include <string>", "int main() { return 0; }"];
   const cppRanges = analyzeGeneral(cppLines, "cpp");
   assert.ok(cppRanges.some((r) => r.category === "imports" && r.startLine === 0 && r.endLine === 1));
+});
+
+test("maps variant VS Code language IDs (dockercompose, snippets, cuda-cpp, mdx) to optimal folding families", () => {
+  assert.equal(resolveCanonicalLanguageId("dockercompose"), "yaml");
+  assert.equal(resolveCanonicalLanguageId("snippets"), "jsonc");
+  assert.equal(resolveCanonicalLanguageId("cuda-cpp"), "cpp");
+  assert.equal(resolveCanonicalLanguageId("mdx"), "markdown");
+
+  // `dockercompose` automatically inherits YAML / K8s folding
+  const composeYaml = [
+    "services:",
+    "  web:",
+    "    environment:",
+    "      - name: APP_ENV",
+    "        value: production",
+  ].join("\n");
+  const composeAnalysis = analyzeDocumentText(composeYaml, "dockercompose", DEFAULT_CONFIG);
+  assert.ok(composeAnalysis.ranges.some((r) => r.category === "yamlEnvVar"));
+
+  // `snippets` automatically inherits JSONC key/item summary folding
+  const snippetJsonc = [
+    "{",
+    "  // VS Code snippet",
+    '  "Print": {',
+    '    "prefix": "log",',
+    '    "body": ["console.log($1);"]',
+    "  }",
+    "}",
+  ].join("\n");
+  const snippetAnalysis = analyzeDocumentText(snippetJsonc, "snippets", DEFAULT_CONFIG);
+  assert.ok(snippetAnalysis.ranges.some((r) => r.category === "jsonObject" && r.summary?.includes("key")));
+});
+
+test("parseLanguageConfigurationJsonc strips JSONC comments/trailing commas and drives unknown language folding", () => {
+  const rawJsonc = `\uFEFF{
+    // Line comment inside language-configuration.json
+    "comments": {
+      "lineComment": ";",
+      /* Multi-line comment */
+      "blockComment": ["{-", "-}"],
+    },
+    "brackets": [
+      ["{", "}"],
+      ["(", ")"],
+    ],
+    "folding": {
+      "markers": {
+        "start": "^\\\\s*;\\\\s*BEGIN\\\\b",
+        "end": "^\\\\s*;\\\\s*END\\\\b",
+      },
+    },
+  }`;
+
+  const dynamicSyntax = parseLanguageConfigurationJsonc(rawJsonc, "mycustomdsl", "My Custom DSL");
+  assert.ok(dynamicSyntax);
+  assert.equal(dynamicSyntax.lineComment, ";");
+  assert.deepEqual(dynamicSyntax.blockComment, ["{-", "-}"]);
+  assert.equal(dynamicSyntax.hasBraces, true);
+
+  const customSource = [
+    "; Header line 1",
+    "; Header line 2",
+    "",
+    "{- multi-line",
+    "   custom block comment -}",
+    "; BEGIN SectionA",
+    "rule alpha {",
+    '  ; brace inside comment { ignored }',
+    "  step = 1",
+    "}",
+    "; END",
+  ].join("\n");
+
+  const analysis = analyzeDocumentText(customSource, "mycustomdsl", DEFAULT_CONFIG, dynamicSyntax);
+  assert.ok(analysis.ranges.some((r) => r.category === "fileHeader" && r.startLine === 0 && r.endLine === 1));
+  assert.ok(
+    analysis.ranges.some((r) => r.category === "multilineComment" && r.startLine === 3 && r.endLine === 4),
+  );
+  assert.ok(
+    analysis.ranges.some((r) => r.category === "customRegion" && r.startLine === 5 && r.endLine === 10),
+  );
+  assert.ok(
+    analysis.ranges.some(
+      (r) => r.category === "braceBlock" && r.startLine === 6 && r.endLine === 9 && r.provideRange === true,
+    ),
+  );
 });

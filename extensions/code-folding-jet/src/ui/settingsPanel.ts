@@ -1,9 +1,16 @@
 import * as vscode from "vscode";
 import { ConfigManager } from "../config/configManager";
 import { AutoFoldController } from "../core/autoFoldController";
+import { LanguageRegistry } from "../core/languageRegistry";
+import { DEFAULT_CONFIG } from "../core/types";
 
 interface WebviewUpdateMessage {
-  type: "updateSetting" | "updateEditorSetting" | "applyDefaultFolding" | "setScope";
+  type:
+    | "updateSetting"
+    | "updateEditorSetting"
+    | "applyDefaultFolding"
+    | "selectFoldingLanguage"
+    | "setScope";
   key?: string;
   value?: unknown;
   scope?: "global" | "workspace";
@@ -23,6 +30,7 @@ export class SettingsPanel implements vscode.Disposable {
   static show(
     configManager: ConfigManager,
     autoFoldController: AutoFoldController,
+    languageRegistry: LanguageRegistry,
   ): void {
     if (SettingsPanel.currentPanel) {
       SettingsPanel.currentPanel.panel.reveal(vscode.ViewColumn.Active);
@@ -40,13 +48,19 @@ export class SettingsPanel implements vscode.Disposable {
       },
     );
 
-    SettingsPanel.currentPanel = new SettingsPanel(panel, configManager, autoFoldController);
+    SettingsPanel.currentPanel = new SettingsPanel(
+      panel,
+      configManager,
+      autoFoldController,
+      languageRegistry,
+    );
   }
 
   private constructor(
     panel: vscode.WebviewPanel,
     private readonly configManager: ConfigManager,
     private readonly autoFoldController: AutoFoldController,
+    private readonly languageRegistry: LanguageRegistry,
   ) {
     this.panel = panel;
     this.panel.webview.html = getSettingsHtml(this.panel.webview);
@@ -57,6 +71,12 @@ export class SettingsPanel implements vscode.Disposable {
         this.dispose();
       }),
       this.configManager.onDidChange(() => {
+        this.postState();
+      }),
+      this.languageRegistry.onDidChange(() => {
+        this.postState();
+      }),
+      vscode.window.onDidChangeActiveTextEditor(() => {
         this.postState();
       }),
       vscode.workspace.onDidChangeConfiguration((e) => {
@@ -76,6 +96,11 @@ export class SettingsPanel implements vscode.Disposable {
     if (msg.type === "setScope" && (msg.scope === "global" || msg.scope === "workspace")) {
       this.scope = msg.scope;
       this.postState();
+      return;
+    }
+
+    if (msg.type === "selectFoldingLanguage") {
+      await vscode.commands.executeCommand("jetfold.selectFoldingLanguage");
       return;
     }
 
@@ -116,58 +141,184 @@ export class SettingsPanel implements vscode.Disposable {
     const editorCfg = vscode.workspace.getConfiguration("editor");
     const hasWorkspace = Boolean(vscode.workspace.workspaceFolders?.length);
 
+    const targetEditor = vscode.window.visibleTextEditors.find(
+      (e) =>
+        e.document.uri.scheme === "file" ||
+        e.document.uri.scheme === "untitled" ||
+        e.document.uri.scheme === "vscode-vfs",
+    );
+    const activeLangStatus = targetEditor
+      ? this.languageRegistry.describeDocumentStrategy(targetEditor.document)
+      : undefined;
+
     const state = {
       scope: this.scope,
       hasWorkspace,
+      activeLangStatus,
       editorShowFoldingControls: editorCfg.get<string>("showFoldingControls", "mouseover"),
       settings: {
-        enabled: jetfoldCfg.get("enabled", true),
-        autoFoldOnOpen: jetfoldCfg.get("autoFoldOnOpen", true),
-        protectCursorOnAutoFold: jetfoldCfg.get("protectCursorOnAutoFold", true),
-        "bottomFold.mode": jetfoldCfg.get("bottomFold.mode", "codelens"),
-        "bottomFold.position": jetfoldCfg.get("bottomFold.position", "below"),
-        "bottomFold.minLines": jetfoldCfg.get("bottomFold.minLines", 2),
-        "bottomFold.revealHeaderAfterFold": jetfoldCfg.get("bottomFold.revealHeaderAfterFold", true),
-        "bottomFold.showArrow": jetfoldCfg.get("bottomFold.showArrow", true),
-        "bottomFold.showLabel": jetfoldCfg.get("bottomFold.showLabel", false),
-        "bottomFold.showLineCount": jetfoldCfg.get("bottomFold.showLineCount", true),
-        "bottomFold.arrowIcon": jetfoldCfg.get("bottomFold.arrowIcon", "$(fold-up)"),
-        "bottomFold.customArrowText": jetfoldCfg.get("bottomFold.customArrowText", "⌃"),
-        "bottomFold.customSvg": jetfoldCfg.get("bottomFold.customSvg", ""),
-        "bottomFold.customSvgPlacement": jetfoldCfg.get("bottomFold.customSvgPlacement", "afterBrace"),
+        enabled: jetfoldCfg.get("enabled", DEFAULT_CONFIG.enabled),
+        autoFoldOnOpen: jetfoldCfg.get("autoFoldOnOpen", DEFAULT_CONFIG.autoFoldOnOpen),
+        protectCursorOnAutoFold: jetfoldCfg.get(
+          "protectCursorOnAutoFold",
+          DEFAULT_CONFIG.protectCursorOnAutoFold,
+        ),
+        "bottomFold.mode": jetfoldCfg.get("bottomFold.mode", DEFAULT_CONFIG.bottomFold.mode),
+        "bottomFold.position": jetfoldCfg.get(
+          "bottomFold.position",
+          DEFAULT_CONFIG.bottomFold.position,
+        ),
+        "bottomFold.minLines": jetfoldCfg.get(
+          "bottomFold.minLines",
+          DEFAULT_CONFIG.bottomFold.minLines,
+        ),
+        "bottomFold.revealHeaderAfterFold": jetfoldCfg.get(
+          "bottomFold.revealHeaderAfterFold",
+          DEFAULT_CONFIG.bottomFold.revealHeaderAfterFold,
+        ),
+        "bottomFold.showArrow": jetfoldCfg.get(
+          "bottomFold.showArrow",
+          DEFAULT_CONFIG.bottomFold.showArrow,
+        ),
+        "bottomFold.showLabel": jetfoldCfg.get(
+          "bottomFold.showLabel",
+          DEFAULT_CONFIG.bottomFold.showLabel,
+        ),
+        "bottomFold.showLineCount": jetfoldCfg.get(
+          "bottomFold.showLineCount",
+          DEFAULT_CONFIG.bottomFold.showLineCount,
+        ),
+        "bottomFold.arrowIcon": jetfoldCfg.get(
+          "bottomFold.arrowIcon",
+          DEFAULT_CONFIG.bottomFold.arrowIcon,
+        ),
+        "bottomFold.customArrowText": jetfoldCfg.get(
+          "bottomFold.customArrowText",
+          DEFAULT_CONFIG.bottomFold.customArrowText,
+        ),
+        "bottomFold.customSvg": jetfoldCfg.get(
+          "bottomFold.customSvg",
+          DEFAULT_CONFIG.bottomFold.customSvg,
+        ),
+        "bottomFold.customSvgPlacement": jetfoldCfg.get(
+          "bottomFold.customSvgPlacement",
+          DEFAULT_CONFIG.bottomFold.customSvgPlacement,
+        ),
+        "bottomFold.hover.showIcon": jetfoldCfg.get(
+          "bottomFold.hover.showIcon",
+          DEFAULT_CONFIG.bottomFold.hover.showIcon,
+        ),
+        "bottomFold.hover.useCustomSvg": jetfoldCfg.get(
+          "bottomFold.hover.useCustomSvg",
+          DEFAULT_CONFIG.bottomFold.hover.useCustomSvg,
+        ),
+        "bottomFold.hover.showActionText": jetfoldCfg.get(
+          "bottomFold.hover.showActionText",
+          DEFAULT_CONFIG.bottomFold.hover.showActionText,
+        ),
+        "bottomFold.hover.showLabel": jetfoldCfg.get(
+          "bottomFold.hover.showLabel",
+          DEFAULT_CONFIG.bottomFold.hover.showLabel,
+        ),
+        "bottomFold.hover.showLineCount": jetfoldCfg.get(
+          "bottomFold.hover.showLineCount",
+          DEFAULT_CONFIG.bottomFold.hover.showLineCount,
+        ),
+        "bottomFold.hover.showLineRange": jetfoldCfg.get(
+          "bottomFold.hover.showLineRange",
+          DEFAULT_CONFIG.bottomFold.hover.showLineRange,
+        ),
         "toolbar.showFoldAll": jetfoldCfg.get("toolbar.showFoldAll", true),
         "toolbar.showUnfoldAll": jetfoldCfg.get("toolbar.showUnfoldAll", true),
+        "toolbar.showLanguagePicker": jetfoldCfg.get("toolbar.showLanguagePicker", true),
         "toolbar.showFoldCurrentBlock": jetfoldCfg.get("toolbar.showFoldCurrentBlock", true),
         "toolbar.showFoldByCategory": jetfoldCfg.get("toolbar.showFoldByCategory", false),
-        "general.fileHeader": jetfoldCfg.get("general.fileHeader", true),
-        "general.imports": jetfoldCfg.get("general.imports", true),
-        "general.documentationComments": jetfoldCfg.get("general.documentationComments", false),
-        "general.methodBodies": jetfoldCfg.get("general.methodBodies", false),
-        "general.customFoldingRegions": jetfoldCfg.get("general.customFoldingRegions", false),
-        "general.multilineComments": jetfoldCfg.get("general.multilineComments", false),
-        "general.endOfLineCommentsSequence": jetfoldCfg.get("general.endOfLineCommentsSequence", false),
-        "java.oneLineMethods": jetfoldCfg.get("java.oneLineMethods", true),
-        "java.simplePropertyAccessors": jetfoldCfg.get("java.simplePropertyAccessors", false),
-        "java.innerClasses": jetfoldCfg.get("java.innerClasses", false),
-        "java.anonymousClasses": jetfoldCfg.get("java.anonymousClasses", false),
-        "java.annotations": jetfoldCfg.get("java.annotations", false),
-        "java.jpaQueries": jetfoldCfg.get("java.jpaQueries", true),
-        "json.showKeyCount": jetfoldCfg.get("json.showKeyCount", true),
-        "json.showFirstKey": jetfoldCfg.get("json.showFirstKey", false),
-        "markdown.collapseFrontMatter": jetfoldCfg.get("markdown.collapseFrontMatter", true),
-        "markdown.collapseTables": jetfoldCfg.get("markdown.collapseTables", false),
-        "markdown.collapseCodeFences": jetfoldCfg.get("markdown.collapseCodeFences", false),
-        "markdown.collapseToc": jetfoldCfg.get("markdown.collapseToc", true),
-        "yaml.limitFoldedLength": jetfoldCfg.get("yaml.limitFoldedLength", 20),
-        "kubernetes.envVar": jetfoldCfg.get("kubernetes.envVar", true),
-        "kubernetes.execAction": jetfoldCfg.get("kubernetes.execAction", true),
-        "summary.enabled": jetfoldCfg.get("summary.enabled", true),
-        "summary.showLineCountFallback": jetfoldCfg.get("summary.showLineCountFallback", true),
-        "inline.enabled": jetfoldCfg.get("inline.enabled", true),
-        "inline.dataUris": jetfoldCfg.get("inline.dataUris", true),
-        "inline.markdownLinks": jetfoldCfg.get("inline.markdownLinks", false),
-        "inline.htmlStyleAttribute": jetfoldCfg.get("inline.htmlStyleAttribute", false),
-        "inline.minLength": jetfoldCfg.get("inline.minLength", 28),
+        "general.fileHeader": jetfoldCfg.get(
+          "general.fileHeader",
+          DEFAULT_CONFIG.general.fileHeader,
+        ),
+        "general.imports": jetfoldCfg.get("general.imports", DEFAULT_CONFIG.general.imports),
+        "general.documentationComments": jetfoldCfg.get(
+          "general.documentationComments",
+          DEFAULT_CONFIG.general.documentationComments,
+        ),
+        "general.methodBodies": jetfoldCfg.get(
+          "general.methodBodies",
+          DEFAULT_CONFIG.general.methodBodies,
+        ),
+        "general.customFoldingRegions": jetfoldCfg.get(
+          "general.customFoldingRegions",
+          DEFAULT_CONFIG.general.customFoldingRegions,
+        ),
+        "general.multilineComments": jetfoldCfg.get(
+          "general.multilineComments",
+          DEFAULT_CONFIG.general.multilineComments,
+        ),
+        "general.endOfLineCommentsSequence": jetfoldCfg.get(
+          "general.endOfLineCommentsSequence",
+          DEFAULT_CONFIG.general.endOfLineCommentsSequence,
+        ),
+        "java.oneLineMethods": jetfoldCfg.get(
+          "java.oneLineMethods",
+          DEFAULT_CONFIG.java.oneLineMethods,
+        ),
+        "java.simplePropertyAccessors": jetfoldCfg.get(
+          "java.simplePropertyAccessors",
+          DEFAULT_CONFIG.java.simplePropertyAccessors,
+        ),
+        "java.innerClasses": jetfoldCfg.get("java.innerClasses", DEFAULT_CONFIG.java.innerClasses),
+        "java.anonymousClasses": jetfoldCfg.get(
+          "java.anonymousClasses",
+          DEFAULT_CONFIG.java.anonymousClasses,
+        ),
+        "java.annotations": jetfoldCfg.get("java.annotations", DEFAULT_CONFIG.java.annotations),
+        "java.jpaQueries": jetfoldCfg.get("java.jpaQueries", DEFAULT_CONFIG.java.jpaQueries),
+        "json.showKeyCount": jetfoldCfg.get("json.showKeyCount", DEFAULT_CONFIG.json.showKeyCount),
+        "json.showFirstKey": jetfoldCfg.get("json.showFirstKey", DEFAULT_CONFIG.json.showFirstKey),
+        "markdown.collapseFrontMatter": jetfoldCfg.get(
+          "markdown.collapseFrontMatter",
+          DEFAULT_CONFIG.markdown.collapseFrontMatter,
+        ),
+        "markdown.collapseTables": jetfoldCfg.get(
+          "markdown.collapseTables",
+          DEFAULT_CONFIG.markdown.collapseTables,
+        ),
+        "markdown.collapseCodeFences": jetfoldCfg.get(
+          "markdown.collapseCodeFences",
+          DEFAULT_CONFIG.markdown.collapseCodeFences,
+        ),
+        "markdown.collapseToc": jetfoldCfg.get(
+          "markdown.collapseToc",
+          DEFAULT_CONFIG.markdown.collapseToc,
+        ),
+        "yaml.limitFoldedLength": jetfoldCfg.get(
+          "yaml.limitFoldedLength",
+          DEFAULT_CONFIG.yaml.limitFoldedLength,
+        ),
+        "kubernetes.envVar": jetfoldCfg.get(
+          "kubernetes.envVar",
+          DEFAULT_CONFIG.kubernetes.envVar,
+        ),
+        "kubernetes.execAction": jetfoldCfg.get(
+          "kubernetes.execAction",
+          DEFAULT_CONFIG.kubernetes.execAction,
+        ),
+        "summary.enabled": jetfoldCfg.get("summary.enabled", DEFAULT_CONFIG.summary.enabled),
+        "summary.showLineCountFallback": jetfoldCfg.get(
+          "summary.showLineCountFallback",
+          DEFAULT_CONFIG.summary.showLineCountFallback,
+        ),
+        "inline.enabled": jetfoldCfg.get("inline.enabled", DEFAULT_CONFIG.inline.enabled),
+        "inline.dataUris": jetfoldCfg.get("inline.dataUris", DEFAULT_CONFIG.inline.dataUris),
+        "inline.markdownLinks": jetfoldCfg.get(
+          "inline.markdownLinks",
+          DEFAULT_CONFIG.inline.markdownLinks,
+        ),
+        "inline.htmlStyleAttribute": jetfoldCfg.get(
+          "inline.htmlStyleAttribute",
+          DEFAULT_CONFIG.inline.htmlStyleAttribute,
+        ),
+        "inline.minLength": jetfoldCfg.get("inline.minLength", DEFAULT_CONFIG.inline.minLength),
       },
     };
 
@@ -339,6 +490,24 @@ function getSettingsHtml(webview: vscode.Webview): string {
       border-radius: 4px;
       background: var(--vscode-editorWidget-background);
     }
+    .hover-preview-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border: 1px solid var(--vscode-editorHoverWidget-border, var(--vscode-widget-border));
+      border-radius: 4px;
+      background: var(--vscode-editorHoverWidget-background, var(--vscode-editorWidget-background));
+      color: var(--vscode-textLink-foreground);
+      font-size: 12px;
+    }
+    .hover-preview-chip code {
+      background: var(--vscode-textCodeBlock-background);
+      color: var(--vscode-foreground);
+      padding: 1px 4px;
+      border-radius: 3px;
+      font-size: 11px;
+    }
     input[type="checkbox"] {
       accent-color: var(--vscode-focusBorder);
       width: 14px;
@@ -358,8 +527,13 @@ function getSettingsHtml(webview: vscode.Webview): string {
         <option value="global">保存到：用户设置 (Global)</option>
         <option value="workspace">保存到：当前工作区 (Workspace)</option>
       </select>
+      <button type="button" class="secondary" id="langBtn">切换当前文件折叠语言/策略…</button>
       <button id="applyBtn">对当前文件应用默认折叠</button>
     </div>
+  </div>
+
+  <div class="row" id="langBanner" style="margin: 0 0 16px; padding: 8px 12px; border-radius: 5px; border: 1px solid var(--vscode-widget-border); background: var(--vscode-editorWidget-background); font-size: 12px;">
+    <span id="langBannerText">正在自动读取 VS Code 右下角文档语言与已安装语言扩展配置…</span>
   </div>
 
   <div class="section">
@@ -398,14 +572,28 @@ function getSettingsHtml(webview: vscode.Webview): string {
     </div>
 
     <div class="row">
-      <span>底部显示内容（自由组合）：</span>
+      <span>CodeLens / InlayHint 显示内容：</span>
       <label><input type="checkbox" data-key="bottomFold.showArrow" /> 显示折叠箭头</label>
       <label><input type="checkbox" data-key="bottomFold.showLineCount" /> 显示行数</label>
       <label><input type="checkbox" data-key="bottomFold.showLabel" /> 显示方法名 / 首行内容</label>
     </div>
 
     <div class="row">
-      <span>可点击箭头样式（CodeLens / InlayHint）：</span>
+      <span>Hover 悬停卡片显示内容（自由组合）：</span>
+      <label><input type="checkbox" data-key="bottomFold.hover.showIcon" /> 显示折叠图标</label>
+      <label><input type="checkbox" data-key="bottomFold.hover.useCustomSvg" /> 有自定义 SVG 时优先显示 SVG 图标</label>
+      <label><input type="checkbox" data-key="bottomFold.hover.showLineCount" /> 显示行数</label>
+      <label><input type="checkbox" data-key="bottomFold.hover.showLabel" /> 显示方法名 / 首行内容</label>
+      <label><input type="checkbox" data-key="bottomFold.hover.showActionText" /> 显示 "Fold" 文字</label>
+      <label><input type="checkbox" data-key="bottomFold.hover.showLineRange" /> 显示起止行号（如 lines 20–32）</label>
+    </div>
+    <div class="row" style="margin-top: 2px;">
+      <span style="font-size: 12px; color: var(--vscode-descriptionForeground);">Hover 实时预览：</span>
+      <span class="hover-preview-chip" id="hoverPreviewChip">—</span>
+    </div>
+
+    <div class="row">
+      <span>箭头图标样式（CodeLens / InlayHint / Hover）：</span>
       <select data-key="bottomFold.arrowIcon" id="arrowIconSelect">
         <option value="$(fold-up)">$(fold-up) 双上折箭头（默认）</option>
         <option value="$(chevron-up)">$(chevron-up) 细上箭头</option>
@@ -421,11 +609,11 @@ function getSettingsHtml(webview: vscode.Webview): string {
     </div>
 
     <div class="row">
-      <span>自定义 SVG 图标代码（可选，装饰渲染）：</span>
+      <span>自定义 SVG 图标代码（可选）：</span>
       <select data-key="bottomFold.customSvgPlacement">
-        <option value="afterBrace">显示在闭合符 } 右侧</option>
-        <option value="gutter">显示在闭合行左侧行号栏（Gutter）</option>
-        <option value="off">关闭 SVG 图标</option>
+        <option value="afterBrace">代码行常驻：闭合符 } 右侧</option>
+        <option value="gutter">代码行常驻：左侧行号栏（Gutter）</option>
+        <option value="off">不在代码行常驻（可仅在 Hover 弹窗显示或停用）</option>
       </select>
       <button type="button" class="secondary" id="insertSampleSvgBtn">填入示例箭头 SVG</button>
       <button type="button" class="secondary" id="clearSvgBtn">清空</button>
@@ -433,12 +621,12 @@ function getSettingsHtml(webview: vscode.Webview): string {
     <div class="svg-box">
       <textarea data-key="bottomFold.customSvg" id="customSvgInput" placeholder="粘贴 &lt;svg viewBox=&quot;0 0 16 16&quot; ...&gt;...&lt;/svg&gt; 代码，留空则不启用"></textarea>
       <div class="svg-preview-row">
-        <span>实时预览：</span>
+        <span>SVG 图标预览：</span>
         <span class="svg-preview" id="svgPreview">—</span>
         <span id="svgStatus" style="color: var(--vscode-descriptionForeground);"></span>
       </div>
     </div>
-    <div class="hint">注：VS Code 限制可点击 CodeLens 文本行仅支持 Codicon/字符，无法在 CodeLens 内部嵌 HTML SVG；因此自定义 SVG 会通过编辑器装饰精准渲染在闭合行 } 旁或左侧 Gutter，点击旁边 CodeLens / Hover / 快捷键完成折叠。</div>
+    <div class="hint">注：Hover 悬停模式支持在可点击按钮内直接渲染上方自定义 SVG 图标（比如仅勾选「显示折叠图标」即可实现 Hover 只显示单个自定义 SVG 折叠图标）；若希望平时代码零干扰，可将底部模式设为 <code>Hover Only</code> 并将代码行常驻设为「不在代码行常驻」。</div>
 
     <div class="row">
       <span>最小折叠代码块行数：</span>
@@ -453,6 +641,7 @@ function getSettingsHtml(webview: vscode.Webview): string {
     <div class="row">
       <label><input type="checkbox" data-key="toolbar.showFoldAll" /> 右上角显示「全部折叠」</label>
       <label><input type="checkbox" data-key="toolbar.showUnfoldAll" /> 右上角显示「全部展开」</label>
+      <label><input type="checkbox" data-key="toolbar.showLanguagePicker" /> 右上角显示「选择折叠语言/策略」（全部展开右侧）</label>
       <label><input type="checkbox" data-key="toolbar.showFoldCurrentBlock" /> 右上角显示「折叠当前块」</label>
       <label><input type="checkbox" data-key="toolbar.showFoldByCategory" /> 右上角显示「按类别折叠」</label>
     </div>
@@ -462,8 +651,9 @@ function getSettingsHtml(webview: vscode.Webview): string {
     <div class="section-title">Fold by default（打开文件默认折叠）</div>
 
     <div class="row">
-      <label><input type="checkbox" data-key="autoFoldOnOpen" /> 打开文件时自动应用以下默认折叠规则</label>
+      <label><input type="checkbox" data-key="autoFoldOnOpen" /> 打开文件时自动应用以下默认折叠规则（默认关闭，按需开启）</label>
     </div>
+    <div class="hint" id="autoFoldHint">默认不开启任何打开文件自动折叠项；若您勾选下方规则并希望在打开文件时自动触发，请同时勾选上方总开关（也可随时点击右上角「对当前文件应用默认折叠」手动触发）。</div>
     <div class="row">
       <label><input type="checkbox" data-key="protectCursorOnAutoFold" /> 保护当前光标所在代码块（转到定义时不折起目标方法）</label>
     </div>
@@ -534,6 +724,8 @@ function getSettingsHtml(webview: vscode.Webview): string {
     const scopeSelect = document.getElementById('scopeSelect');
     const editorArrows = document.getElementById('editorArrows');
     const applyBtn = document.getElementById('applyBtn');
+    const langBtn = document.getElementById('langBtn');
+    const langBannerText = document.getElementById('langBannerText');
     const arrowIconSelect = document.getElementById('arrowIconSelect');
     const customArrowInput = document.getElementById('customArrowInput');
     const customSvgInput = document.getElementById('customSvgInput');
@@ -541,8 +733,87 @@ function getSettingsHtml(webview: vscode.Webview): string {
     const svgStatus = document.getElementById('svgStatus');
     const insertSampleSvgBtn = document.getElementById('insertSampleSvgBtn');
     const clearSvgBtn = document.getElementById('clearSvgBtn');
+    const hoverPreviewChip = document.getElementById('hoverPreviewChip');
 
     const SAMPLE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="#8b949e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10l4-4 4 4"/></svg>';
+
+    const CODICON_PREVIEW = {
+      '$(fold-up)': '︽',
+      '$(chevron-up)': '︿',
+      '$(triangle-up)': '▲',
+      '$(arrow-up)': '↑',
+      '$(arrow-small-up)': '▴',
+    };
+
+    function getChecked(key) {
+      const el = document.querySelector('[data-key="' + key + '"]');
+      return Boolean(el && el.checked);
+    }
+
+    function updateHoverPreview() {
+      if (!hoverPreviewChip) return;
+      hoverPreviewChip.innerHTML = '';
+
+      const showIcon = getChecked('bottomFold.hover.showIcon');
+      const useCustomSvg = getChecked('bottomFold.hover.useCustomSvg');
+      const showActionText = getChecked('bottomFold.hover.showActionText');
+      const showLabel = getChecked('bottomFold.hover.showLabel');
+      const showLineCount = getChecked('bottomFold.hover.showLineCount');
+      const showLineRange = getChecked('bottomFold.hover.showLineRange');
+
+      const rawSvg = (customSvgInput.value || '').trim().replace(/\\bcurrentColor\\b/g, '#8b949e');
+      const hasValidSvg = /<svg\\b[\\s\\S]*<\\/svg>/i.test(rawSvg);
+      const rawArrow = arrowIconSelect.value === 'custom'
+        ? (customArrowInput.value.trim() || '⌃')
+        : (arrowIconSelect.value || '$(fold-up)');
+      const displayArrow = CODICON_PREVIEW[rawArrow] || rawArrow;
+
+      const appendIcon = () => {
+        if (useCustomSvg && hasValidSvg) {
+          const img = document.createElement('img');
+          img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(rawSvg);
+          img.width = 14;
+          img.height = 14;
+          hoverPreviewChip.appendChild(img);
+        } else {
+          const span = document.createElement('span');
+          span.textContent = displayArrow;
+          hoverPreviewChip.appendChild(span);
+        }
+      };
+
+      let added = 0;
+      if (showIcon) {
+        appendIcon();
+        added++;
+      }
+      if (showActionText) {
+        const s = document.createElement('span');
+        s.textContent = 'Fold';
+        hoverPreviewChip.appendChild(s);
+        added++;
+      }
+      if (showLabel) {
+        const c = document.createElement('code');
+        c.textContent = 'function Add-ZchStartupMark';
+        hoverPreviewChip.appendChild(c);
+        added++;
+      }
+
+      const meta = [];
+      if (showLineRange) meta.push('lines 20–32');
+      if (showLineCount) meta.push('13 lines');
+      if (meta.length > 0) {
+        const m = document.createElement('span');
+        m.textContent = (showActionText || showLabel) ? '(' + meta.join(', ') + ')' : meta.join(', ');
+        hoverPreviewChip.appendChild(m);
+        added++;
+      }
+
+      if (added === 0) {
+        appendIcon();
+      }
+    }
 
     function updateCustomArrowVisibility() {
       customArrowInput.style.display = arrowIconSelect.value === 'custom' ? 'inline-block' : 'none';
@@ -586,15 +857,21 @@ function getSettingsHtml(webview: vscode.Webview): string {
       vscode.postMessage({ type: 'applyDefaultFolding' });
     });
 
+    langBtn.addEventListener('click', () => {
+      vscode.postMessage({ type: 'selectFoldingLanguage' });
+    });
+
     insertSampleSvgBtn.addEventListener('click', () => {
       customSvgInput.value = SAMPLE_SVG;
       updateSvgPreview(SAMPLE_SVG);
+      updateHoverPreview();
       vscode.postMessage({ type: 'updateSetting', key: 'bottomFold.customSvg', value: SAMPLE_SVG });
     });
 
     clearSvgBtn.addEventListener('click', () => {
       customSvgInput.value = '';
       updateSvgPreview('');
+      updateHoverPreview();
       vscode.postMessage({ type: 'updateSetting', key: 'bottomFold.customSvg', value: '' });
     });
 
@@ -618,12 +895,14 @@ function getSettingsHtml(webview: vscode.Webview): string {
         if (key === 'bottomFold.customSvg') {
           updateSvgPreview(value);
         }
+        updateHoverPreview();
         vscode.postMessage({ type: 'updateSetting', key, value });
       });
     });
 
     customSvgInput.addEventListener('input', () => {
       updateSvgPreview(customSvgInput.value);
+      updateHoverPreview();
     });
 
     window.addEventListener('message', (event) => {
@@ -649,6 +928,18 @@ function getSettingsHtml(webview: vscode.Webview): string {
 
       updateCustomArrowVisibility();
       updateSvgPreview(state.settings['bottomFold.customSvg']);
+      updateHoverPreview();
+
+      if (langBannerText) {
+        if (state.activeLangStatus) {
+          const s = state.activeLangStatus;
+          langBannerText.textContent = s.isOverridden
+            ? '当前打开文件 VS Code 语言：' + s.detectedName + ' (' + s.detectedId + ')  |  已手动指定折叠策略：' + s.effectiveName + ' → ' + s.strategySummary
+            : '当前打开文件 VS Code 语言：' + s.detectedName + ' (' + s.detectedId + ')  |  自动生效策略：' + s.strategySummary;
+        } else {
+          langBannerText.textContent = '默认自动读取 VS Code 右下角识别语言，并动态解析所有已安装扩展的语法配置；您也可随时点击右上角 { } 图标手动切换当前文件折叠策略。';
+        }
+      }
     });
   </script>
 </body>

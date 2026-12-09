@@ -1,8 +1,13 @@
 import * as vscode from "vscode";
 import { ConfigManager } from "../config/configManager";
 import { DocumentAnalysisCache } from "../core/analysisCache";
-import { formatBottomFoldText, resolveBottomFoldTargets } from "../core/bottomFoldResolver";
-import { BottomFoldPosition, BottomFoldTarget, LineRange } from "../core/types";
+import {
+  formatBottomFoldHoverContent,
+  formatBottomFoldText,
+  resolveBottomFoldTargets,
+} from "../core/bottomFoldResolver";
+import { computeIndentationRanges } from "../core/indentationRanges";
+import { BottomFoldPosition, BottomFoldTarget, JetFoldConfig, LineRange } from "../core/types";
 
 export interface FoldRangeCommandArgs {
   uri: string;
@@ -12,6 +17,7 @@ export interface FoldRangeCommandArgs {
 
 interface TargetCacheEntry {
   version: number;
+  languageId: string;
   minLines: number;
   position: BottomFoldPosition;
   timestamp: number;
@@ -71,6 +77,14 @@ export class BottomFoldProvider
         this.targetCache.clear();
         this.refresh();
       }),
+      analysisCache.languageRegistry.onDidChange((uri) => {
+        if (uri) {
+          this.targetCache.delete(uri.toString());
+        } else {
+          this.targetCache.clear();
+        }
+        this.refresh();
+      }),
       vscode.workspace.onDidChangeTextDocument((e) => {
         this.targetCache.delete(e.document.uri.toString());
       }),
@@ -114,11 +128,13 @@ export class BottomFoldProvider
     }
 
     const key = document.uri.toString();
+    const effectiveLanguageId = this.analysisCache.getEffectiveLanguageId(document);
     const cached = this.targetCache.get(key);
     const now = Date.now();
     if (
       cached &&
       cached.version === document.version &&
+      cached.languageId === effectiveLanguageId &&
       cached.minLines === config.bottomFold.minLines &&
       cached.position === config.bottomFold.position &&
       now - cached.timestamp < TARGET_CACHE_TTL_MS
@@ -167,6 +183,7 @@ export class BottomFoldProvider
 
     this.targetCache.set(key, {
       version: document.version,
+      languageId: effectiveLanguageId,
       minLines: config.bottomFold.minLines,
       position: config.bottomFold.position,
       timestamp: now,
@@ -254,7 +271,7 @@ export class BottomFoldProvider
         command: "jetfold.foldRangeAt",
         arguments: [args],
       };
-      part.tooltip = buildFoldCommandMarkdown(target, args, true);
+      part.tooltip = buildFoldCommandMarkdown(target, args, displayOpts, true);
 
       const hint = new vscode.InlayHint(pos, [part], vscode.InlayHintKind.Parameter);
       hint.paddingLeft = true;
@@ -290,7 +307,12 @@ export class BottomFoldProvider
       endLine: match.endLine,
     };
 
-    const md = buildFoldCommandMarkdown(match, args, false);
+    const md = buildFoldCommandMarkdown(
+      match,
+      args,
+      this.configManager.config.bottomFold,
+      false,
+    );
     return new vscode.Hover(md);
   }
 
@@ -309,19 +331,22 @@ export class BottomFoldProvider
 function buildFoldCommandMarkdown(
   target: BottomFoldTarget,
   args: FoldRangeCommandArgs,
+  bottomFoldCfg: JetFoldConfig["bottomFold"],
   includeCtrlHint: boolean,
 ): vscode.MarkdownString {
   const encoded = encodeURIComponent(JSON.stringify([args]));
-  const link = `[$(fold-up) Fold \`${escapeMarkdown(target.label)}\` (lines ${target.startLine + 1}–${target.closingLine + 1}, ${target.lineCount} lines)](command:jetfold.foldRangeAt?${encoded})`;
+  const inner = formatBottomFoldHoverContent(
+    target,
+    bottomFoldCfg,
+    bottomFoldCfg.hover,
+    bottomFoldCfg.customSvg,
+  );
+  const link = `[${inner}](command:jetfold.foldRangeAt?${encoded})`;
   const text = includeCtrlHint ? `${link}\n\n_Tip: Ctrl/Cmd + Click the inline badge directly._` : link;
   const md = new vscode.MarkdownString(text);
   md.isTrusted = true;
   md.supportThemeIcons = true;
   return md;
-}
-
-function escapeMarkdown(value: string): string {
-  return value.replace(/[`\\[\]()]/g, "\\$&");
 }
 
 export async function fetchAllFoldingRanges(
@@ -444,52 +469,4 @@ function formatSymbolName(sym: vscode.DocumentSymbol): string {
     return sym.name.includes("(") ? sym.name : `${sym.name}()`;
   }
   return sym.name;
-}
-
-export function computeIndentationRanges(lines: readonly string[]): LineRange[] {
-  const ranges: LineRange[] = [];
-  const stack: Array<{ line: number; indent: number }> = [];
-
-  for (let i = 0; i < lines.length; i += 1) {
-    const trimmed = lines[i].trim();
-    if (!trimmed) {
-      continue;
-    }
-    const indent = getIndent(lines[i]);
-    while (stack.length > 0 && indent <= stack[stack.length - 1].indent) {
-      const popped = stack.pop()!;
-      const endLine = findLastNonEmptyLine(lines, i - 1);
-      if (endLine > popped.line) {
-        ranges.push({ startLine: popped.line, endLine });
-      }
-    }
-    stack.push({ line: i, indent });
-  }
-
-  const lastLine = findLastNonEmptyLine(lines, lines.length - 1);
-  while (stack.length > 0) {
-    const popped = stack.pop()!;
-    if (lastLine > popped.line) {
-      ranges.push({ startLine: popped.line, endLine: lastLine });
-    }
-  }
-
-  return ranges;
-}
-
-function getIndent(line: string): number {
-  let n = 0;
-  while (n < line.length && (line[n] === " " || line[n] === "\t")) {
-    n += line[n] === "\t" ? 4 : 1;
-  }
-  return n;
-}
-
-function findLastNonEmptyLine(lines: readonly string[], from: number): number {
-  for (let i = from; i >= 0; i -= 1) {
-    if (lines[i].trim() !== "") {
-      return i;
-    }
-  }
-  return 0;
 }

@@ -1,8 +1,10 @@
 import * as vscode from "vscode";
+import { describeFoldingStrategy } from "../analyzers/languageFamily";
 import { ConfigManager } from "../config/configManager";
 import { DocumentAnalysisCache } from "../core/analysisCache";
 import { AutoFoldController, fetchMethodBodyRanges } from "../core/autoFoldController";
 import { findEnclosingRangeForLine } from "../core/bottomFoldResolver";
+import { LanguageRegistry } from "../core/languageRegistry";
 import { BottomFoldMode, FoldCategory } from "../core/types";
 import {
   BottomFoldProvider,
@@ -26,7 +28,11 @@ export function registerFoldingCommands(
 ): void {
   context.subscriptions.push(
     vscode.commands.registerCommand("jetfold.openSettings", () => {
-      SettingsPanel.show(configManager, autoFoldController);
+      SettingsPanel.show(configManager, autoFoldController, analysisCache.languageRegistry);
+    }),
+
+    vscode.commands.registerCommand("jetfold.selectFoldingLanguage", async () => {
+      await runSelectFoldingLanguageCommand(analysisCache.languageRegistry);
     }),
 
     vscode.commands.registerCommand("jetfold.foldAll", async () => {
@@ -47,9 +53,14 @@ export function registerFoldingCommands(
         return;
       }
 
+      const targetStart = await resolveFoldableStartLine(
+        editor.document,
+        args.startLine,
+        args.endLine,
+      );
       await foldLinesAndReveal(
         editor,
-        [args.startLine],
+        [targetStart],
         configManager.config.bottomFold.revealHeaderAfterFold,
       );
       bottomFoldProvider.refresh();
@@ -186,6 +197,173 @@ export function registerFoldingCommands(
       await editorConfig.update("showFoldingControls", picked.value, vscode.ConfigurationTarget.Global);
     }),
   );
+}
+
+interface LanguageStrategyPickItem extends vscode.QuickPickItem {
+  action?: "auto" | "nativePicker" | "override";
+  languageId?: string;
+}
+
+const CURATED_STRATEGY_PRESETS: ReadonlyArray<{ id: string; label: string }> = [
+  { id: "java", label: "Java" },
+  { id: "typescript", label: "JavaScript / TypeScript" },
+  { id: "powershell", label: "PowerShell (.ps1)" },
+  { id: "bat", label: "Batch / CMD (.cmd / .bat)" },
+  { id: "jsonc", label: "JSON / JSONC" },
+  { id: "yaml", label: "YAML / Docker Compose / K8s" },
+  { id: "markdown", label: "Markdown" },
+  { id: "vue", label: "Vue / HTML / XML" },
+  { id: "python", label: "Python" },
+  { id: "shellscript", label: "Shell Script (sh / bash / zsh)" },
+  { id: "cpp", label: "C / C++ / C# / Go / Rust（通用花括号结构）" },
+  { id: "sql", label: "SQL" },
+];
+
+async function runSelectFoldingLanguageCommand(languageRegistry: LanguageRegistry): Promise<void> {
+  const editor =
+    vscode.window.activeTextEditor ??
+    vscode.window.visibleTextEditors.find(
+      (e) => e.document.uri.scheme === "file" || e.document.uri.scheme === "untitled",
+    );
+
+  if (!editor) {
+    vscode.window.showInformationMessage("请先打开一个文件再查看或选择折叠语言策略。");
+    return;
+  }
+
+  const doc = editor.document;
+  const info = languageRegistry.describeDocumentStrategy(doc);
+  const autoStrategy = describeFoldingStrategy(
+    info.detectedId,
+    languageRegistry.getDynamicSyntax(info.detectedId),
+  );
+
+  const items: LanguageStrategyPickItem[] = [
+    {
+      label: "自动识别与原生语言模式",
+      kind: vscode.QuickPickItemKind.Separator,
+    },
+    {
+      label: `$(sync) 自动跟随 VS Code 当前语言（${info.detectedName} · ${info.detectedId}）`,
+      description: !info.isOverridden ? "当前生效" : "点击恢复自动跟随",
+      detail: `自动读取右下角语言标识 → ${autoStrategy}`,
+      action: "auto",
+    },
+    {
+      label: "$(symbol-namespace) 打开 VS Code 原生「选择语言模式」…",
+      detail: "直接切换 VS Code 右下角文档语言（同时改变语法高亮、语言服务与折叠策略）",
+      action: "nativePicker",
+    },
+    {
+      label: "为当前文件指定折叠策略（不修改文件关联与语法高亮）",
+      kind: vscode.QuickPickItemKind.Separator,
+    },
+  ];
+
+  const presetIds = new Set<string>();
+  for (const preset of CURATED_STRATEGY_PRESETS) {
+    presetIds.add(preset.id);
+    const isCurrentOverride = info.isOverridden && info.effectiveId.toLowerCase() === preset.id;
+    items.push({
+      label: `$(code) ${preset.label}`,
+      description: isCurrentOverride ? `${preset.id} · 当前手动指定` : preset.id,
+      detail: describeFoldingStrategy(preset.id, languageRegistry.getDynamicSyntax(preset.id)),
+      action: "override",
+      languageId: preset.id,
+    });
+  }
+
+  const installed = languageRegistry
+    .getInstalledLanguages()
+    .filter((entry) => !presetIds.has(entry.id.toLowerCase()));
+
+  if (installed.length > 0) {
+    items.push({
+      label: "VS Code 已安装的其他语言（自动读取扩展语法配置）",
+      kind: vscode.QuickPickItemKind.Separator,
+    });
+    for (const lang of installed) {
+      const isCurrentOverride =
+        info.isOverridden && info.effectiveId.toLowerCase() === lang.id.toLowerCase();
+      items.push({
+        label: lang.displayName,
+        description: isCurrentOverride ? `${lang.id} · 当前手动指定` : lang.id,
+        detail: describeFoldingStrategy(lang.id, languageRegistry.getDynamicSyntax(lang.id)),
+        action: "override",
+        languageId: lang.id,
+      });
+    }
+  }
+
+  const picked = await vscode.window.showQuickPick(items, {
+    title: `Code Folding Jet — VS Code 右下角识别: ${info.detectedName} (${info.detectedId})`,
+    placeHolder: info.isOverridden
+      ? `当前手动指定: ${info.effectiveName} (${info.effectiveId}) · 可输入语言名称或 ID 搜索`
+      : `当前自动生效: ${info.strategySummary} · 可输入语言名称或 ID 搜索`,
+    matchOnDescription: true,
+    matchOnDetail: true,
+  });
+
+  if (!picked || !picked.action) {
+    return;
+  }
+
+  if (picked.action === "nativePicker") {
+    await vscode.window.showTextDocument(doc, {
+      viewColumn: editor.viewColumn,
+      preserveFocus: false,
+    });
+    await vscode.commands.executeCommand("workbench.action.editor.changeLanguageMode");
+    return;
+  }
+
+  if (picked.action === "auto") {
+    languageRegistry.setOverride(doc, undefined);
+    vscode.window.setStatusBarMessage(
+      `Code Folding Jet: 已恢复自动跟随 VS Code 语言 (${info.detectedName})`,
+      3000,
+    );
+    return;
+  }
+
+  if (picked.action === "override" && picked.languageId) {
+    languageRegistry.setOverride(doc, picked.languageId);
+    const updated = languageRegistry.describeDocumentStrategy(doc);
+    vscode.window.setStatusBarMessage(
+      `Code Folding Jet: 当前文件折叠策略 → ${updated.effectiveName} (${updated.strategySummary})`,
+      3500,
+    );
+  }
+}
+
+async function resolveFoldableStartLine(
+  document: vscode.TextDocument,
+  startLine: number,
+  endLine?: number,
+): Promise<number> {
+  try {
+    const nativeRanges = await vscode.commands.executeCommand<vscode.FoldingRange[]>(
+      "vscode.executeFoldingRangeProvider",
+      document.uri,
+    );
+    if (Array.isArray(nativeRanges) && nativeRanges.length > 0) {
+      if (nativeRanges.some((r) => r.start === startLine)) {
+        return startLine;
+      }
+      // Snap to an Allman-style / decorator-offset FoldingRange within ±2 lines
+      const nearby = nativeRanges.find(
+        (r) =>
+          Math.abs(r.start - startLine) <= 2 &&
+          (typeof endLine !== "number" || Math.abs(r.end - endLine) <= 2),
+      );
+      if (nearby) {
+        return nearby.start;
+      }
+    }
+  } catch {
+    // Fall back to requested startLine
+  }
+  return startLine;
 }
 
 async function resolveTargetEditor(uriStr: string): Promise<vscode.TextEditor | undefined> {

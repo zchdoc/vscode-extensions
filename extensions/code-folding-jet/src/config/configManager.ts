@@ -73,6 +73,32 @@ export function readConfig(): JetFoldConfig {
         "bottomFold.customSvgPlacement",
         DEFAULT_CONFIG.bottomFold.customSvgPlacement,
       ),
+      hover: {
+        showIcon: cfg.get<boolean>(
+          "bottomFold.hover.showIcon",
+          DEFAULT_CONFIG.bottomFold.hover.showIcon,
+        ),
+        useCustomSvg: cfg.get<boolean>(
+          "bottomFold.hover.useCustomSvg",
+          DEFAULT_CONFIG.bottomFold.hover.useCustomSvg,
+        ),
+        showActionText: cfg.get<boolean>(
+          "bottomFold.hover.showActionText",
+          DEFAULT_CONFIG.bottomFold.hover.showActionText,
+        ),
+        showLabel: cfg.get<boolean>(
+          "bottomFold.hover.showLabel",
+          DEFAULT_CONFIG.bottomFold.hover.showLabel,
+        ),
+        showLineCount: cfg.get<boolean>(
+          "bottomFold.hover.showLineCount",
+          DEFAULT_CONFIG.bottomFold.hover.showLineCount,
+        ),
+        showLineRange: cfg.get<boolean>(
+          "bottomFold.hover.showLineRange",
+          DEFAULT_CONFIG.bottomFold.hover.showLineRange,
+        ),
+      },
     },
     general: {
       fileHeader: cfg.get<boolean>("general.fileHeader", DEFAULT_CONFIG.general.fileHeader),

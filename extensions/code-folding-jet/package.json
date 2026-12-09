@@ -2,7 +2,7 @@
   "name": "code-folding-jet",
   "displayName": "Code Folding Jet",
   "description": "%description%",
-  "version": "0.1.2",
+  "version": "0.1.6",
   "publisher": "orinreid",
   "private": false,
   "engines": {
@@ -42,6 +42,11 @@
         "command": "jetfold.unfoldAll",
         "title": "%cmd.unfoldAll%",
         "icon": "$(expand-all)"
+      },
+      {
+        "command": "jetfold.selectFoldingLanguage",
+        "title": "%cmd.selectFoldingLanguage%",
+        "icon": "$(symbol-namespace)"
       },
       {
         "command": "jetfold.foldCurrentBlock",
@@ -97,14 +102,19 @@
           "group": "navigation@11"
         },
         {
+          "command": "jetfold.selectFoldingLanguage",
+          "when": "config.jetfold.toolbar.showLanguagePicker",
+          "group": "navigation@12"
+        },
+        {
           "command": "jetfold.foldCurrentBlock",
           "when": "config.jetfold.toolbar.showFoldCurrentBlock",
-          "group": "navigation@12"
+          "group": "navigation@13"
         },
         {
           "command": "jetfold.foldByCategory",
           "when": "config.jetfold.toolbar.showFoldByCategory",
-          "group": "navigation@13"
+          "group": "navigation@14"
         },
         {
           "command": "jetfold.openSettings",
@@ -141,7 +151,7 @@
         },
         "jetfold.autoFoldOnOpen": {
           "type": "boolean",
-          "default": true,
+          "default": false,
           "order": 2,
           "description": "%cfg.autoFoldOnOpen%"
         },
@@ -282,39 +292,81 @@
           "order": 20,
           "description": "%cfg.bottomFold.customSvgPlacement%"
         },
+        "jetfold.bottomFold.hover.showIcon": {
+          "type": "boolean",
+          "default": true,
+          "order": 21,
+          "description": "%cfg.bottomFold.hover.showIcon%"
+        },
+        "jetfold.bottomFold.hover.useCustomSvg": {
+          "type": "boolean",
+          "default": true,
+          "order": 22,
+          "description": "%cfg.bottomFold.hover.useCustomSvg%"
+        },
+        "jetfold.bottomFold.hover.showLineCount": {
+          "type": "boolean",
+          "default": true,
+          "order": 23,
+          "description": "%cfg.bottomFold.hover.showLineCount%"
+        },
+        "jetfold.bottomFold.hover.showLabel": {
+          "type": "boolean",
+          "default": false,
+          "order": 24,
+          "description": "%cfg.bottomFold.hover.showLabel%"
+        },
+        "jetfold.bottomFold.hover.showActionText": {
+          "type": "boolean",
+          "default": false,
+          "order": 25,
+          "description": "%cfg.bottomFold.hover.showActionText%"
+        },
+        "jetfold.bottomFold.hover.showLineRange": {
+          "type": "boolean",
+          "default": false,
+          "order": 26,
+          "description": "%cfg.bottomFold.hover.showLineRange%"
+        },
         "jetfold.toolbar.showFoldAll": {
           "type": "boolean",
           "default": true,
-          "order": 20,
+          "order": 27,
           "description": "%cfg.toolbar.showFoldAll%"
         },
         "jetfold.toolbar.showUnfoldAll": {
           "type": "boolean",
           "default": true,
-          "order": 21,
+          "order": 28,
           "description": "%cfg.toolbar.showUnfoldAll%"
+        },
+        "jetfold.toolbar.showLanguagePicker": {
+          "type": "boolean",
+          "default": true,
+          "order": 28.5,
+          "description": "%cfg.toolbar.showLanguagePicker%"
         },
         "jetfold.toolbar.showFoldCurrentBlock": {
           "type": "boolean",
           "default": true,
-          "order": 22,
+          "order": 29,
           "description": "%cfg.toolbar.showFoldCurrentBlock%"
         },
         "jetfold.toolbar.showFoldByCategory": {
           "type": "boolean",
           "default": false,
-          "order": 23,
+          "order": 29,
           "description": "%cfg.toolbar.showFoldByCategory%"
         },
         "jetfold.general.fileHeader": {
           "type": "boolean",
-          "default": true,
+          "default": false,
           "order": 30,
           "description": "%cfg.general.fileHeader%"
         },
         "jetfold.general.imports": {
           "type": "boolean",
-          "default": true,
+          "default": false,
           "order": 31,
           "description": "%cfg.general.imports%"
         },
@@ -350,7 +402,7 @@
         },
         "jetfold.java.oneLineMethods": {
           "type": "boolean",
-          "default": true,
+          "default": false,
           "order": 40,
           "description": "%cfg.java.oneLineMethods%"
         },
@@ -380,7 +432,7 @@
         },
         "jetfold.java.jpaQueries": {
           "type": "boolean",
-          "default": true,
+          "default": false,
           "order": 45,
           "description": "%cfg.java.jpaQueries%"
         },
@@ -411,7 +463,7 @@
         },
         "jetfold.markdown.collapseFrontMatter": {
           "type": "boolean",
-          "default": true,
+          "default": false,
           "order": 60,
           "description": "%cfg.markdown.collapseFrontMatter%"
         },
@@ -429,7 +481,7 @@
         },
         "jetfold.markdown.collapseToc": {
           "type": "boolean",
-          "default": true,
+          "default": false,
           "order": 63,
           "description": "%cfg.markdown.collapseToc%"
         },
@@ -443,13 +495,13 @@
         },
         "jetfold.kubernetes.envVar": {
           "type": "boolean",
-          "default": true,
+          "default": false,
           "order": 71,
           "description": "%cfg.kubernetes.envVar%"
         },
         "jetfold.kubernetes.execAction": {
           "type": "boolean",
-          "default": true,
+          "default": false,
           "order": 72,
           "description": "%cfg.kubernetes.execAction%"
         },
@@ -467,13 +519,13 @@
         },
         "jetfold.inline.enabled": {
           "type": "boolean",
-          "default": true,
+          "default": false,
           "order": 90,
           "description": "%cfg.inline.enabled%"
         },
         "jetfold.inline.dataUris": {
           "type": "boolean",
-          "default": true,
+          "default": false,
           "order": 91,
           "description": "%cfg.inline.dataUris%"
         },

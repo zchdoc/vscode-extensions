@@ -1,12 +1,15 @@
+import { svgToDataUri } from "./svgUtils";
 import {
   BottomFoldDisplayOptions,
+  BottomFoldHoverOptions,
   BottomFoldPosition,
   BottomFoldTarget,
   LineRange,
   truncateText,
 } from "./types";
 
-const CLOSING_LINE_REGEX = /^(\}|\]|\)|<\/[A-Za-z0-9_:-]+>|\*\/|-->|end\b|endif\b|endforeach\b)/;
+const CLOSING_LINE_REGEX =
+  /^(\}|\]|\)|<\/[A-Za-z0-9_:-]+>|\*\/|-->|#>|end\b|endif\b|endforeach\b|endlocal\b|goto\s+:?eof\b|exit\s+\/b\b|fi\b|done\b|esac\b)/i;
 
 export interface BottomFoldResolverInput {
   ranges: readonly LineRange[];
@@ -139,10 +142,69 @@ export function formatBottomFoldText(
   // Fallback if all 3 checkboxes were unchecked so the clickable trigger remains visible
   const body = parts.length > 0 ? parts.join(" ") : arrow || "⌃";
 
+  // Prefix with ZWSP (\u200B) so VS Code's CodeLens title `.trim()` does not strip leading padding,
+  // and use Figure Space (\u2007) whose width closely matches a monospace editor column.
   if (surface === "codelens" && target.indentPadCount > 0) {
-    return `${"\u00A0".repeat(target.indentPadCount)}${body}`;
+    return `\u200B${"\u2007".repeat(target.indentPadCount)}${body}`;
   }
   return body;
+}
+
+/**
+ * Format the clickable Markdown link inner content for Hover bottom-fold popups.
+ * Supports arrow presets, custom Unicode/Codicon text, inline custom SVG (`data:image/svg+xml;base64,...`),
+ * and any combination of icon, `Fold` action text, label, line range, and line count.
+ */
+export function formatBottomFoldHoverContent(
+  target: BottomFoldTarget,
+  displayOptions: Pick<BottomFoldDisplayOptions, "arrowIcon" | "customArrowText">,
+  hoverOptions: BottomFoldHoverOptions,
+  customSvg: string,
+): string {
+  const svgUri = hoverOptions.useCustomSvg ? svgToDataUri(customSvg) : undefined;
+  const arrowGlyph = escapeMarkdownLinkLabel(
+    resolveArrowGlyph(displayOptions.arrowIcon, displayOptions.customArrowText, "hover"),
+  );
+  const iconToken = svgUri ? `![fold](${svgUri})` : arrowGlyph;
+
+  const parts: string[] = [];
+  if (hoverOptions.showIcon && iconToken) {
+    parts.push(iconToken);
+  }
+  if (hoverOptions.showActionText) {
+    parts.push("Fold");
+  }
+  const hasLabel = hoverOptions.showLabel && Boolean(target.label);
+  if (hasLabel) {
+    parts.push(`\`${escapeMarkdownInlineCode(target.label)}\``);
+  }
+
+  const metaParts: string[] = [];
+  if (hoverOptions.showLineRange) {
+    metaParts.push(`lines ${target.startLine + 1}–${target.closingLine + 1}`);
+  }
+  if (hoverOptions.showLineCount) {
+    metaParts.push(`${target.lineCount} ${target.lineCount === 1 ? "line" : "lines"}`);
+  }
+
+  if (metaParts.length > 0) {
+    const joinedMeta = metaParts.join(", ");
+    if (hoverOptions.showActionText || hasLabel) {
+      parts.push(`(${joinedMeta})`);
+    } else {
+      parts.push(joinedMeta);
+    }
+  }
+
+  return parts.length > 0 ? parts.join(" ") : iconToken || "$(fold-up)";
+}
+
+function escapeMarkdownLinkLabel(value: string): string {
+  return value.replace(/[\\[\]]/g, "\\$&");
+}
+
+function escapeMarkdownInlineCode(value: string): string {
+  return value.replace(/[`\\[\]]/g, "\\$&");
 }
 
 const CODICON_TO_UNICODE: Record<string, string> = {
@@ -157,7 +219,7 @@ const CODICON_TO_UNICODE: Record<string, string> = {
 export function resolveArrowGlyph(
   arrowIcon: string,
   customArrowText: string,
-  surface: "codelens" | "inlayHint",
+  surface: "codelens" | "inlayHint" | "hover",
 ): string {
   const chosen = arrowIcon === "custom" ? customArrowText.trim() || "⌃" : arrowIcon.trim() || "$(fold-up)";
   if (surface === "inlayHint") {
@@ -256,18 +318,25 @@ export function extractHeaderLabel(rawLine: string): string {
     return "block";
   }
 
+  // Batch / CMD subroutine label `:my_func`
+  const batLabelMatch = trimmed.match(/^(:[A-Za-z_][A-Za-z0-9_.-]*)\b/);
+  if (batLabelMatch && !trimmed.startsWith("::")) {
+    return truncateText(batLabelMatch[1], 34);
+  }
+
+  // Declarations across Java/TS/Python/Go/Rust/PowerShell (supports hyphens & scope prefixes like `global:Add-ZchStartupMark`)
   const fnMatch = trimmed.match(
-    /(?:^|\s)(?:class|interface|enum|record|struct|trait|impl|def|func|fn|function)\s+([A-Za-z0-9_$.<>:]+)/,
+    /(?:^|\s)(?:class|interface|enum|record|struct|trait|impl|def|func|fn|function|filter|workflow)\s+([A-Za-z0-9_$:<>.-]+)/i,
   );
   if (fnMatch) {
     return truncateText(fnMatch[0].trim(), 34);
   }
 
   const methodMatch = trimmed.match(/([A-Za-z_$][A-Za-z0-9_$]*)\s*\(/);
-  if (methodMatch && !/^(if|for|while|switch|catch|return|new|assert|synchronized)$/.test(methodMatch[1])) {
+  if (methodMatch && !/^(if|for|while|switch|catch|return|new|assert|synchronized|param)$/i.test(methodMatch[1])) {
     return truncateText(`${methodMatch[1]}()`, 34);
   }
 
-  const cleaned = trimmed.replace(/\s*[\{:]+$/, "");
+  const cleaned = trimmed.replace(/\s*[\{:(]+$/, "");
   return truncateText(cleaned || trimmed, 34);
 }

@@ -79,6 +79,15 @@ export interface BottomFoldDisplayOptions {
   customArrowText: string;
 }
 
+export interface BottomFoldHoverOptions {
+  showIcon: boolean;
+  useCustomSvg: boolean;
+  showActionText: boolean;
+  showLabel: boolean;
+  showLineCount: boolean;
+  showLineRange: boolean;
+}
+
 export interface JetFoldConfig {
   enabled: boolean;
   autoFoldOnOpen: boolean;
@@ -97,6 +106,7 @@ export interface JetFoldConfig {
     customArrowText: string;
     customSvg: string;
     customSvgPlacement: BottomFoldSvgPlacement;
+    hover: BottomFoldHoverOptions;
   };
   general: {
     fileHeader: boolean;
@@ -148,7 +158,7 @@ export interface JetFoldConfig {
 
 export const DEFAULT_CONFIG: JetFoldConfig = {
   enabled: true,
-  autoFoldOnOpen: true,
+  autoFoldOnOpen: false,
   protectCursorOnAutoFold: true,
   maxFileLines: 20000,
   excludePatterns: ["**/node_modules/**", "**/dist/**", "**/out/**", "**/*.min.*"],
@@ -164,10 +174,18 @@ export const DEFAULT_CONFIG: JetFoldConfig = {
     customArrowText: "⌃",
     customSvg: "",
     customSvgPlacement: "afterBrace",
+    hover: {
+      showIcon: true,
+      useCustomSvg: true,
+      showActionText: false,
+      showLabel: false,
+      showLineCount: true,
+      showLineRange: false,
+    },
   },
   general: {
-    fileHeader: true,
-    imports: true,
+    fileHeader: false,
+    imports: false,
     documentationComments: false,
     methodBodies: false,
     customFoldingRegions: false,
@@ -175,12 +193,12 @@ export const DEFAULT_CONFIG: JetFoldConfig = {
     endOfLineCommentsSequence: false,
   },
   java: {
-    oneLineMethods: true,
+    oneLineMethods: false,
     simplePropertyAccessors: false,
     innerClasses: false,
     anonymousClasses: false,
     annotations: false,
-    jpaQueries: true,
+    jpaQueries: false,
   },
   json: {
     showKeyCount: true,
@@ -188,25 +206,25 @@ export const DEFAULT_CONFIG: JetFoldConfig = {
     preferredSummaryKeys: ["id", "name", "title"],
   },
   markdown: {
-    collapseFrontMatter: true,
+    collapseFrontMatter: false,
     collapseTables: false,
     collapseCodeFences: false,
-    collapseToc: true,
+    collapseToc: false,
   },
   yaml: {
     limitFoldedLength: 20,
   },
   kubernetes: {
-    envVar: true,
-    execAction: true,
+    envVar: false,
+    execAction: false,
   },
   summary: {
     enabled: true,
     showLineCountFallback: true,
   },
   inline: {
-    enabled: true,
-    dataUris: true,
+    enabled: false,
+    dataUris: false,
     markdownLinks: false,
     htmlStyleAttribute: false,
     minLength: 28,

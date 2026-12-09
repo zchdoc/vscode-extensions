@@ -1,13 +1,19 @@
+import { DynamicLanguageSyntax, resolveCanonicalLanguageId } from "./languageFamily";
+
 export interface LanguageCommentSyntax {
   lineComment?: string;
+  lineCommentRegex?: RegExp;
   docLineComment?: string;
   blockStart?: string;
   blockEnd?: string;
   docBlockStart?: string;
+  powershellHelpComments?: boolean;
   pythonDocstrings?: boolean;
   htmlComments?: boolean;
   importRegex?: RegExp;
   goImportBlock?: boolean;
+  customMarkerStart?: RegExp;
+  customMarkerEnd?: RegExp;
 }
 
 const C_STYLE_LANGUAGES = new Set([
@@ -34,7 +40,6 @@ const C_STYLE_LANGUAGES = new Set([
 const HASH_STYLE_LANGUAGES = new Set([
   "python",
   "yaml",
-  "yml",
   "shellscript",
   "dockerfile",
   "toml",
@@ -42,12 +47,53 @@ const HASH_STYLE_LANGUAGES = new Set([
   "perl",
   "r",
   "makefile",
+  "ini",
+  "properties",
 ]);
 
 const MARKUP_LANGUAGES = new Set(["xml", "html", "vue", "svelte", "markdown", "svg"]);
 
-export function getLanguageSyntax(languageId: string): LanguageCommentSyntax {
-  const id = languageId.toLowerCase();
+export function getLanguageSyntax(
+  languageId: string,
+  dynamicSyntax?: DynamicLanguageSyntax,
+): LanguageCommentSyntax {
+  const id = resolveCanonicalLanguageId(languageId);
+  const dynamicMarkers = compileDynamicMarkers(dynamicSyntax);
+
+  if (id === "powershell") {
+    return {
+      lineComment: "#",
+      blockStart: "<#",
+      blockEnd: "#>",
+      powershellHelpComments: true,
+      importRegex: /^(?:using\s+(?:module|namespace|assembly)\s+\S+|Import-Module\s+\S+)/i,
+      ...dynamicMarkers,
+    };
+  }
+
+  if (id === "bat") {
+    return {
+      lineCommentRegex: /^(?:::|rem(?:\s|$))/i,
+      ...dynamicMarkers,
+    };
+  }
+
+  if (id === "shellscript") {
+    return {
+      lineComment: "#",
+      importRegex: /^(?:source|\.)\s+\S+/,
+      ...dynamicMarkers,
+    };
+  }
+
+  if (id === "lua") {
+    return {
+      lineComment: "--",
+      blockStart: "--[[",
+      blockEnd: "]]",
+      ...dynamicMarkers,
+    };
+  }
 
   if (id === "vue") {
     return {
@@ -57,6 +103,7 @@ export function getLanguageSyntax(languageId: string): LanguageCommentSyntax {
       docBlockStart: "/**",
       htmlComments: true,
       importRegex: /^(?:import\s+|export\s+.*\s+from\s+|const\s+.*=\s*require\s*\()/,
+      ...dynamicMarkers,
     };
   }
 
@@ -66,6 +113,7 @@ export function getLanguageSyntax(languageId: string): LanguageCommentSyntax {
       blockStart: "/*",
       blockEnd: "*/",
       docBlockStart: "/**",
+      ...dynamicMarkers,
     };
   }
 
@@ -74,18 +122,23 @@ export function getLanguageSyntax(languageId: string): LanguageCommentSyntax {
       lineComment: "#",
       pythonDocstrings: true,
       importRegex: /^(?:import\s+\S+|from\s+\S+\s+import\s+)/,
+      ...dynamicMarkers,
     };
   }
 
   if (HASH_STYLE_LANGUAGES.has(id)) {
     return {
       lineComment: "#",
+      blockStart: dynamicSyntax?.blockComment?.[0],
+      blockEnd: dynamicSyntax?.blockComment?.[1],
+      ...dynamicMarkers,
     };
   }
 
   if (MARKUP_LANGUAGES.has(id)) {
     return {
       htmlComments: true,
+      ...dynamicMarkers,
     };
   }
 
@@ -127,7 +180,26 @@ export function getLanguageSyntax(languageId: string): LanguageCommentSyntax {
       docBlockStart: "/**",
       importRegex,
       goImportBlock,
+      ...dynamicMarkers,
     };
+  }
+
+  // Dynamic fallback from VS Code's installed extension `language-configuration.json`
+  if (dynamicSyntax) {
+    const isHtmlBlock =
+      dynamicSyntax.blockComment?.[0] === "<!--" && dynamicSyntax.blockComment?.[1] === "-->";
+    return {
+      lineComment: dynamicSyntax.lineComment,
+      blockStart: isHtmlBlock ? undefined : dynamicSyntax.blockComment?.[0],
+      blockEnd: isHtmlBlock ? undefined : dynamicSyntax.blockComment?.[1],
+      docBlockStart: dynamicSyntax.blockComment?.[0] === "/*" ? "/**" : undefined,
+      htmlComments: isHtmlBlock || undefined,
+      ...dynamicMarkers,
+    };
+  }
+
+  if (id === "plaintext") {
+    return {};
   }
 
   return {
@@ -136,4 +208,22 @@ export function getLanguageSyntax(languageId: string): LanguageCommentSyntax {
     blockEnd: "*/",
     docBlockStart: "/**",
   };
+}
+
+function compileDynamicMarkers(
+  dynamicSyntax?: DynamicLanguageSyntax,
+): Pick<LanguageCommentSyntax, "customMarkerStart" | "customMarkerEnd"> {
+  const startRaw = dynamicSyntax?.foldingMarkers?.start;
+  const endRaw = dynamicSyntax?.foldingMarkers?.end;
+  if (!startRaw || !endRaw) {
+    return {};
+  }
+  try {
+    return {
+      customMarkerStart: new RegExp(startRaw),
+      customMarkerEnd: new RegExp(endRaw),
+    };
+  } catch {
+    return {};
+  }
 }
