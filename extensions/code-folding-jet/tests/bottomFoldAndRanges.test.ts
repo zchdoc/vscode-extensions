@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { findEnclosingRangeForLine, resolveBottomFoldTargets } from "../src/core/bottomFoldResolver";
+import { analyzeBraceBlocks } from "../src/analyzers/braceBlockAnalyzer";
+import {
+  findEnclosingRangeForLine,
+  formatBottomFoldText,
+  resolveBottomFoldTargets,
+} from "../src/core/bottomFoldResolver";
+import { normalizeCustomSvg } from "../src/core/svgUtils";
 import { detectFoldedStartLines, matchesExcludePatterns } from "../src/core/visibleRanges";
 
 test("detectFoldedStartLines extracts collapsed start lines and hidden counts from visibleRanges gaps", () => {
@@ -105,4 +111,115 @@ test("resolveBottomFoldTargets does not shift closing brace into adjacent outer 
   const classTarget = targets.find((t) => t.startLine === 0);
   assert.equal(methodTarget?.closingLine, 7);
   assert.equal(classTarget?.closingLine, 8);
+});
+
+test("analyzeBraceBlocks detects 2-line empty blocks like `if () {\\n}` and marks provideRange true", () => {
+  const source = [
+    "public class Demo {",
+    "    public void test() {",
+    "        if (ok) {",
+    "        }",
+    "        // string with { brace }",
+    '        String s = "{\\n}";',
+    "    }",
+    "}",
+  ].join("\n");
+
+  const blocks = analyzeBraceBlocks(source, "java");
+  const emptyIf = blocks.find((b) => b.startLine === 2 && b.endLine === 3);
+  assert.ok(emptyIf);
+  assert.equal(emptyIf.provideRange, true);
+
+  // Regular multi-line method block should not overwrite LSP FoldingRange
+  const methodBlock = blocks.find((b) => b.startLine === 1 && b.endLine === 6);
+  assert.ok(methodBlock);
+  assert.equal(methodBlock.provideRange, false);
+});
+
+test("supports `above` vs `below` alignment and 3 customizable display parts", () => {
+  const lines = [
+    "public class Demo {",
+    "    if (ok) {",
+    "    }",
+    "",
+    "}",
+  ];
+  const ranges = [{ startLine: 1, endLine: 2 }];
+
+  const belowTargets = resolveBottomFoldTargets({
+    ranges,
+    lines,
+    minLines: 2,
+    position: "below",
+  });
+  assert.equal(belowTargets.length, 1);
+  assert.equal(belowTargets[0].closingLine, 2);
+  assert.equal(belowTargets[0].codeLensLine, 3);
+  assert.equal(belowTargets[0].indentPadCount, 4); // blank line indent 0 vs closing `}` indent 4
+
+  const aboveTargets = resolveBottomFoldTargets({
+    ranges,
+    lines,
+    minLines: 2,
+    position: "above",
+  });
+  assert.equal(aboveTargets.length, 1);
+  assert.equal(aboveTargets[0].codeLensLine, 2);
+  assert.equal(aboveTargets[0].indentPadCount, 0);
+
+  // Default display: arrow + line count (no label), padded with 4 NBSP for below alignment
+  const defaultBelowText = formatBottomFoldText(
+    belowTargets[0],
+    {
+      showArrow: true,
+      showLabel: false,
+      showLineCount: true,
+      arrowIcon: "$(fold-up)",
+      customArrowText: "⌃",
+    },
+    "codelens",
+  );
+  assert.equal(defaultBelowText, "\u00A0\u00A0\u00A0\u00A0$(fold-up) 2 lines");
+
+  // With label enabled + custom arrow on above position
+  const fullAboveText = formatBottomFoldText(
+    aboveTargets[0],
+    {
+      showArrow: true,
+      showLabel: true,
+      showLineCount: true,
+      arrowIcon: "custom",
+      customArrowText: "▲",
+    },
+    "codelens",
+  );
+  assert.equal(fullAboveText, "▲ if (ok) (2 lines)");
+
+  // InlayHint maps codicon to clean Unicode arrow
+  const inlayText = formatBottomFoldText(
+    aboveTargets[0],
+    {
+      showArrow: true,
+      showLabel: false,
+      showLineCount: true,
+      arrowIcon: "$(fold-up)",
+      customArrowText: "⌃",
+    },
+    "inlayHint",
+  );
+  assert.equal(inlayText, "⌃ 2L");
+});
+
+test("normalizeCustomSvg sanitizes script/events and fills default xmlns/size", () => {
+  assert.equal(normalizeCustomSvg("not svg"), undefined);
+
+  const normalized = normalizeCustomSvg(
+    '<svg viewBox="0 0 16 16" onclick="alert(1)"><script>bad()</script><path d="M4 10l4-4 4 4"/></svg>',
+  );
+  assert.ok(normalized);
+  assert.ok(normalized.includes('xmlns="http://www.w3.org/2000/svg"'));
+  assert.ok(normalized.includes('width="14"'));
+  assert.ok(normalized.includes('height="14"'));
+  assert.equal(normalized.includes("<script"), false);
+  assert.equal(normalized.includes("onclick"), false);
 });

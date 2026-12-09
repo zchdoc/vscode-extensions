@@ -32,7 +32,7 @@ export class SettingsPanel implements vscode.Disposable {
 
     const panel = vscode.window.createWebviewPanel(
       "jetfoldSettings",
-      "JetFold: Code Folding Settings",
+      "Code Folding Jet: Settings",
       vscode.ViewColumn.Active,
       {
         enableScripts: true,
@@ -89,7 +89,7 @@ export class SettingsPanel implements vscode.Disposable {
           preserveFocus: false,
         });
         const count = await this.autoFoldController.applyDefaultFolding(targetEditor);
-        vscode.window.setStatusBarMessage(`JetFold: 已应用默认折叠（${count} 处）`, 2500);
+        vscode.window.setStatusBarMessage(`Code Folding Jet: 已应用默认折叠（${count} 处）`, 2500);
       } else {
         vscode.window.showInformationMessage("请先打开一个代码文件再应用默认折叠。");
       }
@@ -125,8 +125,16 @@ export class SettingsPanel implements vscode.Disposable {
         autoFoldOnOpen: jetfoldCfg.get("autoFoldOnOpen", true),
         protectCursorOnAutoFold: jetfoldCfg.get("protectCursorOnAutoFold", true),
         "bottomFold.mode": jetfoldCfg.get("bottomFold.mode", "codelens"),
-        "bottomFold.minLines": jetfoldCfg.get("bottomFold.minLines", 6),
+        "bottomFold.position": jetfoldCfg.get("bottomFold.position", "below"),
+        "bottomFold.minLines": jetfoldCfg.get("bottomFold.minLines", 2),
         "bottomFold.revealHeaderAfterFold": jetfoldCfg.get("bottomFold.revealHeaderAfterFold", true),
+        "bottomFold.showArrow": jetfoldCfg.get("bottomFold.showArrow", true),
+        "bottomFold.showLabel": jetfoldCfg.get("bottomFold.showLabel", false),
+        "bottomFold.showLineCount": jetfoldCfg.get("bottomFold.showLineCount", true),
+        "bottomFold.arrowIcon": jetfoldCfg.get("bottomFold.arrowIcon", "$(fold-up)"),
+        "bottomFold.customArrowText": jetfoldCfg.get("bottomFold.customArrowText", "⌃"),
+        "bottomFold.customSvg": jetfoldCfg.get("bottomFold.customSvg", ""),
+        "bottomFold.customSvgPlacement": jetfoldCfg.get("bottomFold.customSvgPlacement", "afterBrace"),
         "toolbar.showFoldAll": jetfoldCfg.get("toolbar.showFoldAll", true),
         "toolbar.showUnfoldAll": jetfoldCfg.get("toolbar.showUnfoldAll", true),
         "toolbar.showFoldCurrentBlock": jetfoldCfg.get("toolbar.showFoldCurrentBlock", true),
@@ -180,9 +188,9 @@ function getSettingsHtml(webview: vscode.Webview): string {
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}'; img-src data:;" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>JetFold Settings</title>
+  <title>Code Folding Jet Settings</title>
   <style>
     :root {
       color-scheme: light dark;
@@ -194,7 +202,7 @@ function getSettingsHtml(webview: vscode.Webview): string {
       background: var(--vscode-editor-background);
       margin: 0;
       padding: 20px 28px 48px;
-      max-width: 820px;
+      max-width: 860px;
       line-height: 1.5;
     }
     .header {
@@ -222,19 +230,32 @@ function getSettingsHtml(webview: vscode.Webview): string {
       align-items: center;
       gap: 8px;
     }
-    select, input[type="number"] {
-      background: var(--vscode-dropdown-background);
-      color: var(--vscode-dropdown-foreground);
-      border: 1px solid var(--vscode-dropdown-border);
-      border-radius: 4px;
-      padding: 4px 8px;
-      font-size: 12px;
-    }
-    input[type="number"] {
-      width: 64px;
+    select, input[type="number"], input[type="text"], textarea {
       background: var(--vscode-input-background);
       color: var(--vscode-input-foreground);
       border: 1px solid var(--vscode-input-border);
+      border-radius: 4px;
+      padding: 4px 8px;
+      font-size: 12px;
+      font-family: var(--vscode-font-family);
+    }
+    select {
+      background: var(--vscode-dropdown-background);
+      color: var(--vscode-dropdown-foreground);
+      border-color: var(--vscode-dropdown-border);
+    }
+    input[type="number"] {
+      width: 64px;
+    }
+    input[type="text"] {
+      width: 120px;
+    }
+    textarea {
+      width: 100%;
+      max-width: 620px;
+      min-height: 68px;
+      font-family: var(--vscode-editor-font-family, monospace);
+      resize: vertical;
     }
     button {
       background: var(--vscode-button-background);
@@ -247,6 +268,13 @@ function getSettingsHtml(webview: vscode.Webview): string {
     }
     button:hover {
       background: var(--vscode-button-hoverBackground);
+    }
+    button.secondary {
+      background: var(--vscode-button-secondaryBackground);
+      color: var(--vscode-button-secondaryForeground);
+    }
+    button.secondary:hover {
+      background: var(--vscode-button-secondaryHoverBackground);
     }
     .section {
       margin-bottom: 22px;
@@ -273,8 +301,8 @@ function getSettingsHtml(webview: vscode.Webview): string {
     .row {
       display: flex;
       align-items: center;
-      gap: 8px;
-      margin: 6px 0 6px 12px;
+      gap: 10px;
+      margin: 7px 0 7px 12px;
       flex-wrap: wrap;
     }
     .row label {
@@ -287,7 +315,29 @@ function getSettingsHtml(webview: vscode.Webview): string {
     .hint {
       font-size: 11px;
       color: var(--vscode-descriptionForeground);
-      margin: -2px 0 6px 34px;
+      margin: -2px 0 8px 24px;
+    }
+    .svg-box {
+      margin: 6px 0 8px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .svg-preview-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+    }
+    .svg-preview {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border: 1px solid var(--vscode-widget-border);
+      border-radius: 4px;
+      background: var(--vscode-editorWidget-background);
     }
     input[type="checkbox"] {
       accent-color: var(--vscode-focusBorder);
@@ -300,8 +350,8 @@ function getSettingsHtml(webview: vscode.Webview): string {
 <body>
   <div class="header">
     <div>
-      <h1>JetFold — Code Folding</h1>
-      <div class="breadcrumb">Editor &gt; General &gt; Code Folding (VS Code / JetBrains Style)</div>
+      <h1>Code Folding Jet</h1>
+      <div class="breadcrumb">Editor &gt; General &gt; Code Folding</div>
     </div>
     <div class="actions">
       <select id="scopeSelect" title="配置保存范围">
@@ -313,10 +363,10 @@ function getSettingsHtml(webview: vscode.Webview): string {
   </div>
 
   <div class="section">
-    <div class="section-title">折叠控件与底部折叠 (Controls &amp; Bottom Folding)</div>
+    <div class="section-title">底部折叠与外观定制 (Bottom Folding &amp; Appearance)</div>
 
     <div class="row">
-      <label><input type="checkbox" data-key="enabled" /> 启用 JetFold</label>
+      <label><input type="checkbox" data-key="enabled" /> 启用 Code Folding Jet</label>
     </div>
 
     <div class="row">
@@ -329,7 +379,7 @@ function getSettingsHtml(webview: vscode.Webview): string {
     </div>
 
     <div class="row">
-      <span>底部折叠模式（Bottom Fold Mode）：</span>
+      <span>底部折叠模式（Mode）：</span>
       <select data-key="bottomFold.mode">
         <option value="codelens">CodeLens — 块尾单点按钮（左键单点即折）</option>
         <option value="inlayHint">InlayHint — 闭合 } 右侧行内标签（零行高）</option>
@@ -340,11 +390,61 @@ function getSettingsHtml(webview: vscode.Webview): string {
     </div>
 
     <div class="row">
-      <span>显示底部折叠按钮的最小代码块行数：</span>
-      <input type="number" min="3" max="200" data-key="bottomFold.minLines" />
-      <span>行</span>
+      <span>对齐位置（相对于结束符号 } ）：</span>
+      <select data-key="bottomFold.position">
+        <option value="below">正下方（与 } 左对齐，位于结束行之下）</option>
+        <option value="above">正上方（与 } 左对齐，位于结束行之上）</option>
+      </select>
     </div>
-    <div class="hint">若 Java / TS 方法较短（如 6~14 行），调小此数值即可在所有方法底部显示折叠提示。</div>
+
+    <div class="row">
+      <span>底部显示内容（自由组合）：</span>
+      <label><input type="checkbox" data-key="bottomFold.showArrow" /> 显示折叠箭头</label>
+      <label><input type="checkbox" data-key="bottomFold.showLineCount" /> 显示行数</label>
+      <label><input type="checkbox" data-key="bottomFold.showLabel" /> 显示方法名 / 首行内容</label>
+    </div>
+
+    <div class="row">
+      <span>可点击箭头样式（CodeLens / InlayHint）：</span>
+      <select data-key="bottomFold.arrowIcon" id="arrowIconSelect">
+        <option value="$(fold-up)">$(fold-up) 双上折箭头（默认）</option>
+        <option value="$(chevron-up)">$(chevron-up) 细上箭头</option>
+        <option value="$(triangle-up)">$(triangle-up) 实心上三角</option>
+        <option value="$(arrow-up)">$(arrow-up) 向上箭头</option>
+        <option value="$(arrow-small-up)">$(arrow-small-up) 紧凑小箭头</option>
+        <option value="⌃">⌃ Unicode 折号</option>
+        <option value="▲">▲ Unicode 三角</option>
+        <option value="↑">↑ Unicode 箭头</option>
+        <option value="custom">自定义字符 / Codicon…</option>
+      </select>
+      <input type="text" data-key="bottomFold.customArrowText" id="customArrowInput" placeholder="如 ⌃ 或 $(fold-up)" />
+    </div>
+
+    <div class="row">
+      <span>自定义 SVG 图标代码（可选，装饰渲染）：</span>
+      <select data-key="bottomFold.customSvgPlacement">
+        <option value="afterBrace">显示在闭合符 } 右侧</option>
+        <option value="gutter">显示在闭合行左侧行号栏（Gutter）</option>
+        <option value="off">关闭 SVG 图标</option>
+      </select>
+      <button type="button" class="secondary" id="insertSampleSvgBtn">填入示例箭头 SVG</button>
+      <button type="button" class="secondary" id="clearSvgBtn">清空</button>
+    </div>
+    <div class="svg-box">
+      <textarea data-key="bottomFold.customSvg" id="customSvgInput" placeholder="粘贴 &lt;svg viewBox=&quot;0 0 16 16&quot; ...&gt;...&lt;/svg&gt; 代码，留空则不启用"></textarea>
+      <div class="svg-preview-row">
+        <span>实时预览：</span>
+        <span class="svg-preview" id="svgPreview">—</span>
+        <span id="svgStatus" style="color: var(--vscode-descriptionForeground);"></span>
+      </div>
+    </div>
+    <div class="hint">注：VS Code 限制可点击 CodeLens 文本行仅支持 Codicon/字符，无法在 CodeLens 内部嵌 HTML SVG；因此自定义 SVG 会通过编辑器装饰精准渲染在闭合行 } 旁或左侧 Gutter，点击旁边 CodeLens / Hover / 快捷键完成折叠。</div>
+
+    <div class="row">
+      <span>最小折叠代码块行数：</span>
+      <input type="number" min="2" max="200" data-key="bottomFold.minLines" />
+      <span>行（设为 2 可支持折叠空块如 <code>if () { }</code>）</span>
+    </div>
 
     <div class="row">
       <label><input type="checkbox" data-key="bottomFold.revealHeaderAfterFold" /> 从底部折叠后自动滚动定位到代码块头部</label>
@@ -434,6 +534,41 @@ function getSettingsHtml(webview: vscode.Webview): string {
     const scopeSelect = document.getElementById('scopeSelect');
     const editorArrows = document.getElementById('editorArrows');
     const applyBtn = document.getElementById('applyBtn');
+    const arrowIconSelect = document.getElementById('arrowIconSelect');
+    const customArrowInput = document.getElementById('customArrowInput');
+    const customSvgInput = document.getElementById('customSvgInput');
+    const svgPreview = document.getElementById('svgPreview');
+    const svgStatus = document.getElementById('svgStatus');
+    const insertSampleSvgBtn = document.getElementById('insertSampleSvgBtn');
+    const clearSvgBtn = document.getElementById('clearSvgBtn');
+
+    const SAMPLE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="#8b949e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10l4-4 4 4"/></svg>';
+
+    function updateCustomArrowVisibility() {
+      customArrowInput.style.display = arrowIconSelect.value === 'custom' ? 'inline-block' : 'none';
+    }
+
+    function updateSvgPreview(raw) {
+      const text = (raw || '').trim();
+      if (!text) {
+        svgPreview.textContent = '—';
+        svgStatus.textContent = '未设置自定义 SVG';
+        return;
+      }
+      if (!/<svg\\b[\\s\\S]*<\\/svg>/i.test(text)) {
+        svgPreview.textContent = '!';
+        svgStatus.textContent = '请输入有效的 <svg>...</svg> 代码';
+        return;
+      }
+      const dataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(text);
+      svgPreview.innerHTML = '';
+      const img = document.createElement('img');
+      img.src = dataUrl;
+      img.width = 16;
+      img.height = 16;
+      svgPreview.appendChild(img);
+      svgStatus.textContent = 'SVG 有效，已同步到编辑器';
+    }
 
     scopeSelect.addEventListener('change', () => {
       vscode.postMessage({ type: 'setScope', scope: scopeSelect.value });
@@ -451,9 +586,22 @@ function getSettingsHtml(webview: vscode.Webview): string {
       vscode.postMessage({ type: 'applyDefaultFolding' });
     });
 
+    insertSampleSvgBtn.addEventListener('click', () => {
+      customSvgInput.value = SAMPLE_SVG;
+      updateSvgPreview(SAMPLE_SVG);
+      vscode.postMessage({ type: 'updateSetting', key: 'bottomFold.customSvg', value: SAMPLE_SVG });
+    });
+
+    clearSvgBtn.addEventListener('click', () => {
+      customSvgInput.value = '';
+      updateSvgPreview('');
+      vscode.postMessage({ type: 'updateSetting', key: 'bottomFold.customSvg', value: '' });
+    });
+
     document.querySelectorAll('[data-key]').forEach((el) => {
       const key = el.getAttribute('data-key');
-      el.addEventListener('change', () => {
+      const eventName = el.tagName === 'TEXTAREA' ? 'change' : 'change';
+      el.addEventListener(eventName, () => {
         let value;
         if (el.type === 'checkbox') {
           value = el.checked;
@@ -464,8 +612,18 @@ function getSettingsHtml(webview: vscode.Webview): string {
         } else {
           value = el.value;
         }
+        if (key === 'bottomFold.arrowIcon') {
+          updateCustomArrowVisibility();
+        }
+        if (key === 'bottomFold.customSvg') {
+          updateSvgPreview(value);
+        }
         vscode.postMessage({ type: 'updateSetting', key, value });
       });
+    });
+
+    customSvgInput.addEventListener('input', () => {
+      updateSvgPreview(customSvgInput.value);
     });
 
     window.addEventListener('message', (event) => {
@@ -488,6 +646,9 @@ function getSettingsHtml(webview: vscode.Webview): string {
           el.value = String(val);
         }
       });
+
+      updateCustomArrowVisibility();
+      updateSvgPreview(state.settings['bottomFold.customSvg']);
     });
   </script>
 </body>

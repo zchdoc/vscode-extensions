@@ -1,5 +1,11 @@
 import * as vscode from "vscode";
-import { BottomFoldMode, DEFAULT_CONFIG, JetFoldConfig } from "../core/types";
+import {
+  BottomFoldMode,
+  BottomFoldPosition,
+  BottomFoldSvgPlacement,
+  DEFAULT_CONFIG,
+  JetFoldConfig,
+} from "../core/types";
 
 export class ConfigManager implements vscode.Disposable {
   private readonly emitter = new vscode.EventEmitter<JetFoldConfig>();
@@ -42,10 +48,30 @@ export function readConfig(): JetFoldConfig {
     excludePatterns: cfg.get<string[]>("excludePatterns", DEFAULT_CONFIG.excludePatterns),
     bottomFold: {
       mode: cfg.get<BottomFoldMode>("bottomFold.mode", DEFAULT_CONFIG.bottomFold.mode),
+      position: cfg.get<BottomFoldPosition>(
+        "bottomFold.position",
+        DEFAULT_CONFIG.bottomFold.position,
+      ),
       minLines: cfg.get<number>("bottomFold.minLines", DEFAULT_CONFIG.bottomFold.minLines),
       revealHeaderAfterFold: cfg.get<boolean>(
         "bottomFold.revealHeaderAfterFold",
         DEFAULT_CONFIG.bottomFold.revealHeaderAfterFold,
+      ),
+      showArrow: cfg.get<boolean>("bottomFold.showArrow", DEFAULT_CONFIG.bottomFold.showArrow),
+      showLabel: cfg.get<boolean>("bottomFold.showLabel", DEFAULT_CONFIG.bottomFold.showLabel),
+      showLineCount: cfg.get<boolean>(
+        "bottomFold.showLineCount",
+        DEFAULT_CONFIG.bottomFold.showLineCount,
+      ),
+      arrowIcon: cfg.get<string>("bottomFold.arrowIcon", DEFAULT_CONFIG.bottomFold.arrowIcon),
+      customArrowText: cfg.get<string>(
+        "bottomFold.customArrowText",
+        DEFAULT_CONFIG.bottomFold.customArrowText,
+      ),
+      customSvg: cfg.get<string>("bottomFold.customSvg", DEFAULT_CONFIG.bottomFold.customSvg),
+      customSvgPlacement: cfg.get<BottomFoldSvgPlacement>(
+        "bottomFold.customSvgPlacement",
+        DEFAULT_CONFIG.bottomFold.customSvgPlacement,
       ),
     },
     general: {

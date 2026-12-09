@@ -3,6 +3,7 @@ import { registerFoldingCommands } from "./commands/foldingCommands";
 import { ConfigManager } from "./config/configManager";
 import { DocumentAnalysisCache } from "./core/analysisCache";
 import { AutoFoldController } from "./core/autoFoldController";
+import { CustomSvgDecorator } from "./core/customSvgDecorator";
 import { InlineFoldDecorator } from "./core/inlineFoldDecorator";
 import { FoldSummaryDecorator } from "./core/summaryDecorator";
 import { BottomFoldProvider } from "./providers/bottomFoldProvider";
@@ -22,6 +23,11 @@ export function activate(context: vscode.ExtensionContext): void {
   const autoFoldController = new AutoFoldController(configManager, analysisCache);
   const summaryDecorator = new FoldSummaryDecorator(configManager, analysisCache);
   const inlineFoldDecorator = new InlineFoldDecorator(configManager, analysisCache);
+  const customSvgDecorator = new CustomSvgDecorator(
+    context.globalStorageUri,
+    configManager,
+    bottomFoldProvider,
+  );
 
   context.subscriptions.push(
     configManager,
@@ -30,6 +36,7 @@ export function activate(context: vscode.ExtensionContext): void {
     autoFoldController,
     summaryDecorator,
     inlineFoldDecorator,
+    customSvgDecorator,
     vscode.languages.registerFoldingRangeProvider(DOCUMENT_SELECTOR, customFoldingProvider),
     vscode.languages.registerCodeLensProvider(DOCUMENT_SELECTOR, bottomFoldProvider),
     vscode.languages.registerInlayHintsProvider(DOCUMENT_SELECTOR, bottomFoldProvider),
@@ -48,6 +55,7 @@ export function activate(context: vscode.ExtensionContext): void {
   autoFoldController.initializeActiveEditor();
   summaryDecorator.refreshAllVisibleEditors();
   inlineFoldDecorator.refreshAllVisibleEditors();
+  customSvgDecorator.refreshAllVisibleEditors();
 }
 
 export function deactivate(): void {

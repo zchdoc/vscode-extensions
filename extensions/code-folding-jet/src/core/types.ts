@@ -1,5 +1,9 @@
 export type BottomFoldMode = "codelens" | "inlayHint" | "both" | "hoverOnly" | "off";
 
+export type BottomFoldPosition = "above" | "below";
+
+export type BottomFoldSvgPlacement = "afterBrace" | "gutter" | "off";
+
 export type FoldCategory =
   | "fileHeader"
   | "imports"
@@ -8,6 +12,7 @@ export type FoldCategory =
   | "lineCommentSequence"
   | "customRegion"
   | "methodBody"
+  | "braceBlock"
   | "javaOneLineMethod"
   | "javaSimpleAccessor"
   | "javaInnerClass"
@@ -60,8 +65,18 @@ export interface BottomFoldTarget {
   endLine: number;
   closingLine: number;
   codeLensLine: number;
+  /** Extra non-breaking spaces needed to horizontally align a "below" CodeLens with closingLine's indent. */
+  indentPadCount: number;
   lineCount: number;
   label: string;
+}
+
+export interface BottomFoldDisplayOptions {
+  showArrow: boolean;
+  showLabel: boolean;
+  showLineCount: boolean;
+  arrowIcon: string;
+  customArrowText: string;
 }
 
 export interface JetFoldConfig {
@@ -72,8 +87,16 @@ export interface JetFoldConfig {
   excludePatterns: string[];
   bottomFold: {
     mode: BottomFoldMode;
+    position: BottomFoldPosition;
     minLines: number;
     revealHeaderAfterFold: boolean;
+    showArrow: boolean;
+    showLabel: boolean;
+    showLineCount: boolean;
+    arrowIcon: string;
+    customArrowText: string;
+    customSvg: string;
+    customSvgPlacement: BottomFoldSvgPlacement;
   };
   general: {
     fileHeader: boolean;
@@ -131,8 +154,16 @@ export const DEFAULT_CONFIG: JetFoldConfig = {
   excludePatterns: ["**/node_modules/**", "**/dist/**", "**/out/**", "**/*.min.*"],
   bottomFold: {
     mode: "codelens",
-    minLines: 6,
+    position: "below",
+    minLines: 2,
     revealHeaderAfterFold: true,
+    showArrow: true,
+    showLabel: false,
+    showLineCount: true,
+    arrowIcon: "$(fold-up)",
+    customArrowText: "⌃",
+    customSvg: "",
+    customSvgPlacement: "afterBrace",
   },
   general: {
     fileHeader: true,

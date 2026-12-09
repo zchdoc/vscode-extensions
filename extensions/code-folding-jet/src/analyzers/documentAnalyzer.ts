@@ -1,4 +1,5 @@
 import { DetectedRange, DocumentAnalysis, JetFoldConfig } from "../core/types";
+import { analyzeBraceBlocks } from "./braceBlockAnalyzer";
 import { analyzeGeneral } from "./generalAnalyzer";
 import { analyzeInlineFolds } from "./inlineAnalyzer";
 import { analyzeJava } from "./javaAnalyzer";
@@ -22,6 +23,9 @@ export function analyzeDocumentText(
   if (lang !== "json") {
     ranges.push(...analyzeGeneral(lines, lang));
   }
+
+  // Brace-delimited blocks (enables 2-line empty blocks like `if () {\n}` and reliable bottom-fold targets)
+  ranges.push(...analyzeBraceBlocks(source, lang));
 
   // Language-specific analyzers
   if (lang === "java") {
@@ -118,6 +122,7 @@ export function isCategoryAutoFoldEnabled(
       return config.kubernetes.envVar;
     case "yamlExecAction":
       return config.kubernetes.execAction;
+    case "braceBlock":
     case "jsonObject":
     case "jsonArray":
       return false;

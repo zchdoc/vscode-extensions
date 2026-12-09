@@ -1,8 +1,8 @@
 import * as vscode from "vscode";
 import { ConfigManager } from "../config/configManager";
 import { DocumentAnalysisCache } from "../core/analysisCache";
-import { resolveBottomFoldTargets } from "../core/bottomFoldResolver";
-import { BottomFoldTarget, LineRange } from "../core/types";
+import { formatBottomFoldText, resolveBottomFoldTargets } from "../core/bottomFoldResolver";
+import { BottomFoldPosition, BottomFoldTarget, LineRange } from "../core/types";
 
 export interface FoldRangeCommandArgs {
   uri: string;
@@ -13,6 +13,7 @@ export interface FoldRangeCommandArgs {
 interface TargetCacheEntry {
   version: number;
   minLines: number;
+  position: BottomFoldPosition;
   timestamp: number;
   targets: BottomFoldTarget[];
 }
@@ -119,6 +120,7 @@ export class BottomFoldProvider
       cached &&
       cached.version === document.version &&
       cached.minLines === config.bottomFold.minLines &&
+      cached.position === config.bottomFold.position &&
       now - cached.timestamp < TARGET_CACHE_TTL_MS
     ) {
       return cached.targets;
@@ -146,16 +148,27 @@ export class BottomFoldProvider
       }
     }
 
+    const matchingEditor = vscode.window.visibleTextEditors.find(
+      (e) => e.document.uri.toString() === key,
+    );
+    const tabSize =
+      matchingEditor && typeof matchingEditor.options.tabSize === "number"
+        ? matchingEditor.options.tabSize
+        : 4;
+
     const targets = resolveBottomFoldTargets({
       ranges: Array.from(mergedMap.values()),
       lines,
       symbolNamesByStartLine: symbolInfo.namesByStartLine,
       minLines: config.bottomFold.minLines,
+      position: config.bottomFold.position,
+      tabSize,
     });
 
     this.targetCache.set(key, {
       version: document.version,
       minLines: config.bottomFold.minLines,
+      position: config.bottomFold.position,
       timestamp: now,
       targets,
     });
@@ -180,6 +193,7 @@ export class BottomFoldProvider
       return [];
     }
 
+    const displayOpts = this.configManager.config.bottomFold;
     return targets.map((target) => {
       const range = new vscode.Range(target.codeLensLine, 0, target.codeLensLine, 0);
       const args: FoldRangeCommandArgs = {
@@ -188,8 +202,8 @@ export class BottomFoldProvider
         endLine: target.endLine,
       };
       return new vscode.CodeLens(range, {
-        title: `$(fold-up) Fold ${target.label} (${target.lineCount} lines)`,
-        tooltip: `Click to fold lines ${target.startLine + 1}–${target.closingLine + 1}`,
+        title: formatBottomFoldText(target, displayOpts, "codelens"),
+        tooltip: `Click to fold ${target.label} (lines ${target.startLine + 1}–${target.closingLine + 1}, ${target.lineCount} lines)`,
         command: "jetfold.foldRangeAt",
         arguments: [args],
       });
@@ -214,6 +228,7 @@ export class BottomFoldProvider
       return [];
     }
 
+    const displayOpts = this.configManager.config.bottomFold;
     const hints: vscode.InlayHint[] = [];
     for (const target of targets) {
       if (target.closingLine < range.start.line || target.closingLine > range.end.line) {
@@ -231,7 +246,9 @@ export class BottomFoldProvider
         endLine: target.endLine,
       };
 
-      const part = new vscode.InlayHintLabelPart(`⌃ Fold ${target.label} (${target.lineCount}L)`);
+      const part = new vscode.InlayHintLabelPart(
+        formatBottomFoldText(target, displayOpts, "inlayHint"),
+      );
       part.command = {
         title: `Fold ${target.label}`,
         command: "jetfold.foldRangeAt",

@@ -1,4 +1,5 @@
 {
+  "chat.disableAIFeatures": true,
   "chat.editor.fontSize": 18,
   "chat.fontSize": 18,
   "editor.fontFamily": "CommitMono, PT Mono, Monaco, JetBrains Mono, Microsoft YaHei",
@@ -56,9 +57,9 @@
   "scm.inputFontSize": 16,
   "screencastMode.fontSize": 56,
   "search.exclude": {
+    "**/*.vsix": true,
     "**/node_modules": true,
-    "**/out": true,
-    "**/*.vsix": true
+    "**/out": true
   },
   "security.workspace.trust.enabled": false,
   "svg.preview.background": "transparent",

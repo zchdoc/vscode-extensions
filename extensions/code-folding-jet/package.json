@@ -1,8 +1,8 @@
 {
   "name": "code-folding-jet",
-  "displayName": "JetFold",
+  "displayName": "Code Folding Jet",
   "description": "%description%",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "publisher": "orinreid",
   "private": false,
   "engines": {
@@ -131,7 +131,7 @@
       }
     ],
     "configuration": {
-      "title": "JetFold",
+      "title": "Code Folding Jet",
       "properties": {
         "jetfold.enabled": {
           "type": "boolean",
@@ -192,18 +192,95 @@
           "order": 10,
           "description": "%cfg.bottomFold.mode%"
         },
+        "jetfold.bottomFold.position": {
+          "type": "string",
+          "enum": [
+            "below",
+            "above"
+          ],
+          "enumDescriptions": [
+            "%cfg.bottomFold.position.below%",
+            "%cfg.bottomFold.position.above%"
+          ],
+          "default": "below",
+          "order": 11,
+          "description": "%cfg.bottomFold.position%"
+        },
         "jetfold.bottomFold.minLines": {
           "type": "number",
-          "default": 6,
-          "minimum": 3,
-          "order": 11,
+          "default": 2,
+          "minimum": 2,
+          "order": 12,
           "description": "%cfg.bottomFold.minLines%"
         },
         "jetfold.bottomFold.revealHeaderAfterFold": {
           "type": "boolean",
           "default": true,
-          "order": 12,
+          "order": 13,
           "description": "%cfg.bottomFold.revealHeaderAfterFold%"
+        },
+        "jetfold.bottomFold.showArrow": {
+          "type": "boolean",
+          "default": true,
+          "order": 14,
+          "description": "%cfg.bottomFold.showArrow%"
+        },
+        "jetfold.bottomFold.showLineCount": {
+          "type": "boolean",
+          "default": true,
+          "order": 15,
+          "description": "%cfg.bottomFold.showLineCount%"
+        },
+        "jetfold.bottomFold.showLabel": {
+          "type": "boolean",
+          "default": false,
+          "order": 16,
+          "description": "%cfg.bottomFold.showLabel%"
+        },
+        "jetfold.bottomFold.arrowIcon": {
+          "type": "string",
+          "enum": [
+            "$(fold-up)",
+            "$(chevron-up)",
+            "$(triangle-up)",
+            "$(arrow-up)",
+            "$(arrow-small-up)",
+            "⌃",
+            "▲",
+            "↑",
+            "custom"
+          ],
+          "default": "$(fold-up)",
+          "order": 17,
+          "description": "%cfg.bottomFold.arrowIcon%"
+        },
+        "jetfold.bottomFold.customArrowText": {
+          "type": "string",
+          "default": "⌃",
+          "order": 18,
+          "description": "%cfg.bottomFold.customArrowText%"
+        },
+        "jetfold.bottomFold.customSvg": {
+          "type": "string",
+          "default": "",
+          "order": 19,
+          "description": "%cfg.bottomFold.customSvg%"
+        },
+        "jetfold.bottomFold.customSvgPlacement": {
+          "type": "string",
+          "enum": [
+            "afterBrace",
+            "gutter",
+            "off"
+          ],
+          "enumDescriptions": [
+            "%cfg.bottomFold.customSvgPlacement.afterBrace%",
+            "%cfg.bottomFold.customSvgPlacement.gutter%",
+            "%cfg.bottomFold.customSvgPlacement.off%"
+          ],
+          "default": "afterBrace",
+          "order": 20,
+          "description": "%cfg.bottomFold.customSvgPlacement%"
         },
         "jetfold.toolbar.showFoldAll": {
           "type": "boolean",
@@ -434,5 +511,13 @@
     "@types/vscode": "^1.90.0",
     "@vscode/vsce": "^3.6.0",
     "typescript": "^5.9.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zchdoc/vscode-extensions/tree/main/extensions/code-folding-jet"
+  },
+  "homepage": "https://github.com/zchdoc/vscode-extensions/tree/main/extensions/code-folding-jet",
+  "bugs": {
+    "url": "https://github.com/zchdoc/vscode-extensions/issues"
   }
 }
